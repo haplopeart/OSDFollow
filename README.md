@@ -112,9 +112,29 @@ so a surprise is a bug report and not a mystery:
 | One line | 8192 characters | cut to 8192 with the last three characters as dots, which is what the original does |
 | Tabs | as many as you can afford | each tab holds its own rows |
 
+The first two rows are measured rather than guessed. `--make-test-log` output in `mixed` format was opened
+headless with `--tab <log> --screenshot`, which exits after six frames, so what is timed is open plus first
+paint; peak working set was sampled from outside the process. One Windows AMD64 machine, warm shader cache,
+`release` build at `a27b65b`:
+
+| Log | Rows | Open + first paint | Peak working set |
+|---|---|---|---|
+| 2 KB | 20 | 1.2 s | 254 MB |
+| 11.5 MB | 100,009 | 1.4 s | 378 MB |
+| 115 MB | 1,000,009 | 2.5 s | 929 MB |
+| 201 MB | 1,740,009 | 3.1 s | 1,439 MB |
+
+Time is nearly flat because the parse is one pass and the row list is virtualised. Memory is not: the slope
+is the number worth planning with, about **5.9 bytes of RAM per log byte** above the ~250 MB the window costs
+before any log is open. That is what the 200 MB row means in practice - roughly 1.4 GB for the file alone,
+before anything else on the machine asks for room.
+
+A real `smsts.log` is not synthetic `mixed` output, so translate with the bytes-per-byte slope rather than
+the row counts: line density, not row count, is what drives the memory here.
+
 If a log you actually work with, at the size you actually work with, is slow or runs out of memory,
-**open an issue** and say the file size, the row count and what the machine has. That is the only way
-this table becomes honest instead of guessed.
+**open an issue** and say the file size, the row count and what the machine has. The table above is one
+machine and one synthetic generator; your logs are the other half of the evidence.
 
 ## This rebuild's own additions
 

@@ -181,6 +181,12 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 
 ### Documented
 
+* The Known limits table in `README.md` is no longer a guess: opening a synthetic log headless and sampling
+  peak working set from outside measured **~5.9 bytes of RAM per log byte** above the ~250 MB the window
+  itself costs (115 MB / 1,000,009 rows → 929 MB and 2.5 s; 201 MB / 1,740,009 rows → 1,439 MB and 3.1 s).
+  That is the real meaning of the documented 200 MB limit, and the reason the audit's deferred items - a
+  cached filtered-row list, dropping `Entry.raw` - are worth doing the day somebody needs past it.
+
 * `MECHANICS.md` section 1 says why a block read has to hold unfinished characters back, and why a later
   block has to be *told* the file's encoding rather than sniffed again: only a file's opening bytes carry
   a byte order mark.

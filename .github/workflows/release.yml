@@ -27,12 +27,13 @@ jobs:
   # What the runner actually has, because the answers are what the rest of this file branches on: the
   # ARM64 MSVC toolchain, and WiX - whose v4 syntax is nothing like v3, so building an MSI means
   # knowing which one is installed first. Nothing here can fail the build: an absent tool is the
-  # answer, not an error.
+  # answer, not an error, and GitHub's pwsh shell defaults to stopping on the first one.
   tooling:
     runs-on: windows-latest
     steps:
       - shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           echo "link.exe variants present:"
           Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64" -EA SilentlyContinue | ForEach-Object { "  " + $_.Name }
           Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64" -EA SilentlyContinue | ForEach-Object { "  " + $_.Name }

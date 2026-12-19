@@ -17,7 +17,7 @@ Windows-only, because several of its rules are about Windows strings and the sys
 | Target | Checked | Built | Tests | Where |
 |---|---|---|---|---|
 | `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | development machine, `windows-latest` |
-| `aarch64-pc-windows-msvc` | yes | CI attempts it | **never** | CI builds it if the runner's MSVC install can link ARM64; the artefact is uploaded either way |
+| `aarch64-pc-windows-msvc` | yes | yes, cross-built in CI | **never** | the artefact's PE header says `Machine 0xAA64`, so it is an ARM64 image and not an AMD64 one with a label; nobody has executed it |
 | `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | **no window has ever been opened on Linux** |
 | `aarch64-unknown-linux-gnu` | yes | no | no | needs the hardware |
 | `x86_64-apple-darwin` | yes | no | no | Intel macOS |

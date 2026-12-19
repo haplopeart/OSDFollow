@@ -1,0 +1,138 @@
+name: Release build
+
+# Builds the distributable files. It never publishes one: a tag run produces a *draft* release, and
+# `Publish` is a separate click on a separate page, which is the only way to keep naming, signing and
+# the release notes a human decision (issue 7). A manual dispatch builds the same files as workflow
+# artefacts and creates no release at all - that is what to run to find out whether a runner can link
+# ARM64 or whether WiX is installed, without making anything public.
+#
+# Asset names are `OSDFollow-<version>-<os>-<arch>.<ext>`, fixed here because the release notice
+# (issue 4) has to pick the right file out of the list without guessing. `SHA256SUMS` is written next
+# to them, and is unsigned until signing is settled in issue 2: a checksum from the same download as
+# the download proves nothing on its own, which is why this file says so rather than implying a
+# guarantee.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # What the runner actually has, because the answers are what the rest of this file branches on: the
+  # ARM64 MSVC toolchain, and WiX - whose v4 syntax is nothing like v3, so building an MSI means
+  # knowing which one is installed first. Nothing here can fail the build: an absent tool is the
+  # answer, not an error.
+  tooling:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          echo "link.exe variants present:"
+          Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64" -EA SilentlyContinue | ForEach-Object { "  " + $_.Name }
+          Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64" -EA SilentlyContinue | ForEach-Object { "  " + $_.Name }
+          echo "windows kits arm64 libs:"
+          Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib\*\um\arm64" -EA SilentlyContinue | Select-Object -First 1 | ForEach-Object { "  " + $_.FullName }
+          echo "wix v4+ (wix.exe):"
+          (wix --version 2>&1) -join " "
+          echo "wix v3 toolset (candle.exe):"
+          (where.exe candle 2>&1) -join " "
+          exit 0
+
+  windows:
+    needs: tooling
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            target: x86_64-pc-windows-msvc
+          # Cross-built on an AMD64 runner, which is fine; it has never been run, which is the part
+          # that is not fine, and PORTABILITY.md says so instead of this file pretending otherwise.
+          - arch: aarch64
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Get-Content Cargo.toml -Raw | Select-String -Pattern 'version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $out = "dist"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $staging = "$out\stage-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force $staging | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/OSDFollow.exe" $staging
+          Copy-Item LICENSE $staging
+          $zip = "$out/OSDFollow-$version-windows-${{ matrix.arch }}.zip"
+          Compress-Archive -Path "$staging\*" -DestinationPath $zip
+          "asset=$zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*.zip
+
+  # Apple Silicon. Built because the brief names it, packaged as a bare zip rather than a `.app`
+  # bundle: an unsigned, un-notarised bundle that Gatekeeper refuses on first launch is not a
+  # deliverable, and the signing account that would make it one is issue 2.
+  macos:
+    needs: tooling
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Package
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p dist
+          cp target/release/OSDFollow dist/
+          zip -j "dist/OSDFollow-$version-macos-aarch64.zip" dist/OSDFollow LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-aarch64
+          path: dist/*.zip
+
+  sums:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums, unsigned until issue 2 says otherwise
+        run: |
+          cd assets
+          sha256sum OSDFollow-*.zip > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: assets/SHA256SUMS
+
+  draft:
+    # Tag runs only, and even then it stops at a draft: `gh release list` will show it, the public
+    # page will not.
+    needs: [windows, macos, sums]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" assets/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

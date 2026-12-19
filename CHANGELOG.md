@@ -44,8 +44,13 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   nobody has tested can be acted on.
 * CI `portability` job: `cargo check --all-targets --target` for the seven triples no hosted runner
   executes - Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Intel - each on a runner
-  near enough to the target that the same `cfg` branches are compiled, plus a release build attempt for
-  Windows ARM64 whose artefact is uploaded if the runner can link one.
+  near enough to the target that the same `cfg` branches are compiled, plus a release build for Windows
+  ARM64 whose artefact is uploaded and whose PE header says `0xAA64`.
+* `.github/workflows/release.yml`: builds the distributable files and uploads them as a **draft**
+  release on a tag, with a manual dispatch that creates no release at all. Asset names are fixed as
+  `OSDFollow-<version>-<os>-<arch>.<ext>`, `SHA256SUMS` is written beside them, and a `tooling` job
+  records what a hosted runner can link and whether WiX is installed. No `.app`, `.dmg` or `.deb` yet:
+  those want a signing identity (issue 2) and a desktop somebody has actually looked at.
 
 ### Changed
 

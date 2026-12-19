@@ -174,13 +174,20 @@ fn config_dir_named(name: &str) -> PathBuf {
 }
 
 impl Settings {
+    /// The bytes of a `settings.json`, or nothing when they are not settings. A file edited by
+    /// hand, cut short by a full disk or left half-written by a power cut must not stop the
+    /// window opening, so a failure here means the caller's defaults rather than an error.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Settings> {
+        serde_json::from_slice(bytes).ok()
+    }
+
     /// Reads this program's settings, falling back to the folder it used before it was
     /// named OSDFollow so an upgrade keeps the person's highlights, filters and recent files.
     pub fn load() -> Self {
         [config_dir(), config_dir_named("trace-log-viewer")]
             .iter()
             .filter_map(|dir| std::fs::read(dir.join("settings.json")).ok())
-            .find_map(|bytes| serde_json::from_slice(&bytes).ok())
+            .find_map(|bytes| Self::from_bytes(&bytes))
             .unwrap_or_default()
     }
 
@@ -550,5 +557,46 @@ mod tests {
             &entry("DISK full", Some(1)),
             &hl(&["disk"])
         ));
+    }
+
+    #[test]
+    fn a_settings_file_that_is_not_settings_falls_back_instead_of_stopping() {
+        // Whatever a person, a full disk or a power cut leaves in the file, `load` owes them a
+        // window with defaults, not a panic before the first frame is drawn.
+        let good = serde_json::to_vec(&Settings::default()).unwrap();
+        assert!(Settings::from_bytes(&good).is_some());
+        for cut in 0..good.len() {
+            let _ = Settings::from_bytes(&good[..cut]);
+        }
+        // An empty object or an empty sequence is every field at its default, which is the same
+        // answer as no file at all, so the person gets defaults either way.
+        assert_eq!(Settings::from_bytes(b"[]"), Some(Settings::default()));
+        assert_eq!(Settings::from_bytes(b"{}"), Some(Settings::default()));
+        // Unknown keys are ignored rather than refused: the file this program reads may hold
+        // settings belonging to an older or newer build, and losing the person's highlights over
+        // a key nobody recognises would be the worse answer.
+        assert_eq!(
+            Settings::from_bytes(r#"{"a_key_from_another_build": null}"#.as_bytes()),
+            Some(Settings::default())
+        );
+        // A known key with the wrong type is refused outright, so `load` hands over defaults
+        // instead of half a file the person did not ask for.
+        for junk in [
+            "",
+            " ",
+            "{",
+            "}",
+            "null",
+            "0",
+            "\"a string\"",
+            r#"{"theme": 3}"#,
+            r#"{"update_interval_ms": "often"}"#,
+            "\u{fffe}not json at all\u{0000}",
+        ] {
+            assert_eq!(Settings::from_bytes(junk.as_bytes()), None, "{junk:?}");
+        }
+        // And a real key keeps its value, so the fallback above is not simply reading nothing.
+        let read = Settings::from_bytes(r#"{"update_interval_ms": 250}"#.as_bytes()).unwrap();
+        assert_eq!(read.update_interval_ms, 250);
     }
 }

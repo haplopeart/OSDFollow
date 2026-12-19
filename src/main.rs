@@ -659,9 +659,6 @@ fn elapsed_text(d: Duration) -> String {
     )
 }
 
-/// The original used Courier New; use it where installed, else egui's own monospace.
-/// Returns the file that was loaded, so `--mechanics-check` can report which font the log
-/// rows are actually drawn with.
 /// The window and taskbar icon, decoded from the same PNG `assets/make-icon.ps1` builds the shell
 /// icons from, so the window and the file can never disagree. An unreadable icon is not worth a
 /// failed start: the window simply keeps whatever the window layer would have used.
@@ -991,4 +988,37 @@ fn sample_log() -> Option<PathBuf> {
     let text = include_str!("../sample.log");
     std::fs::write(&path, text).ok()?;
     Some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode;
+
+    #[test]
+    fn a_unicode_log_cut_anywhere_still_decodes_and_still_parses() {
+        // The follow reader reads blocks, so a UTF-16 log arrives with its last character split
+        // in half as often as not. The BOM is only a BOM at the start of the file.
+        let source = "line one\n<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" \
+                      type=\"1\" thread=\"2\">\nune ligne avec é \u{1F600}\n";
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in source.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        for cut in 0..=bytes.len() {
+            let text = decode(&bytes[..cut], true);
+            let _ = crate::parser::parse_all(&text);
+        }
+        // The same body arriving mid-follow, with no BOM in front of it, is read as bytes: what
+        // it comes out saying does not matter, that it does not panic does.
+        let _ = decode(&bytes[2..], false);
+    }
+
+    #[test]
+    fn a_utf8_byte_order_mark_is_removed_only_at_the_start() {
+        let bytes = [
+            0xEF, 0xBB, 0xBF, b'h', b'e', b'l', b'l', b'o', 0xEF, 0xBB, 0xBF, b'!',
+        ];
+        assert_eq!(decode(&bytes, true), "hello\u{feff}!");
+        assert!(decode(&bytes, false).starts_with('\u{feff}'));
+    }
 }

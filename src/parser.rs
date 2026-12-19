@@ -927,4 +927,129 @@ mod tests {
         assert!(e.text.ends_with("..."));
         assert_eq!(parse_all("short line")[0].text, "short line");
     }
+
+    /// What a handed-over file actually looks like: the shipped sample plus every family the
+    /// synthetic generator writes. Real ConfigMgr logs are never committed, so the generator is
+    /// what lets the boundary cases below be tested at all.
+    fn corpus() -> Vec<String> {
+        let mut files = vec![include_str!("../sample.log").to_owned()];
+        for kind in [
+            crate::testlog::Kind::Markup,
+            crate::testlog::Kind::Legacy,
+            crate::testlog::Kind::Plain,
+            crate::testlog::Kind::Mixed,
+        ] {
+            files.push(crate::testlog::build(kind, 40));
+        }
+        files
+    }
+
+    /// The identity of an entry, ignoring where in the file it was found: what has to survive
+    /// any way the bytes are handed over.
+    fn identity(e: &Entry) -> (String, String, Option<u32>, Severity) {
+        (e.text.clone(), e.component.clone(), e.thread, e.severity)
+    }
+
+    #[test]
+    fn cutting_a_log_at_any_point_never_panics_the_reader() {
+        // A file copied out of a bundle, a disk that filled mid-write, a reader that stopped in
+        // the middle of a multi-line entry: every one of those is a cut at some byte.
+        for file in corpus() {
+            let mut at = 0;
+            while at <= file.len() {
+                let end = floor_char_boundary(&file, at);
+                let _ = parse_all(&file[..end]);
+                at = end + 1;
+            }
+        }
+    }
+
+    #[test]
+    fn the_same_log_reads_alike_whatever_sizes_its_bytes_arrive_in() {
+        // The follow reader reads blocks, holds the tail of an unfinished line and starts again.
+        // That is the same parser fed in pieces, so the pieces must add up to the whole file.
+        for file in corpus() {
+            let whole: Vec<_> = parse_all(&file).iter().map(identity).collect();
+            let chars: Vec<char> = file.chars().collect();
+            for block in [1usize, 7, 4096, 65_535, 65_536, 65_537] {
+                let mut acc = LineAccumulator::new();
+                let mut got = Vec::new();
+                let mut partial = String::new();
+                let mut lines_seen = 0usize;
+                for chunk in chars.chunks(block) {
+                    let mut piece = partial.clone();
+                    piece.extend(chunk);
+                    let mut lines: Vec<&str> = piece.split('\n').collect();
+                    partial = lines.pop().unwrap_or_default().to_owned();
+                    for line in lines {
+                        lines_seen += 1;
+                        if let Some(e) = acc.push(line.trim_end_matches('\r'), lines_seen) {
+                            got.push(identity(&e));
+                        }
+                    }
+                }
+                if let Some(e) = acc.finish() {
+                    got.push(identity(&e));
+                }
+                assert_eq!(got, whole, "{block}-byte blocks");
+            }
+        }
+    }
+
+    #[test]
+    fn a_stream_of_nonsense_never_panics_and_never_escapes_the_line_cap() {
+        // Fragments of every shape, in random orders, at a length nobody would type: the reader
+        // has to answer with something or nothing, never with a panic, and a single physical line
+        // may not come out longer than the cap.
+        let pieces = [
+            "<![LOG[",
+            "]LOG]!>",
+            "<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">",
+            "$$Module | 01-01-2026 01:01:01.100 computer 1 : text",
+            "\"",
+            "\0",
+            "\u{1F600}",
+            "\r\n",
+            &"y".repeat(9000),
+        ];
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        for _ in 0..300 {
+            let mut text = String::new();
+            for _ in 0..(next(&mut state) % 6 + 1) {
+                text.push_str(pieces[(next(&mut state) % pieces.len() as u64) as usize]);
+                if next(&mut state).is_multiple_of(3) {
+                    text.push('\n');
+                }
+            }
+            for e in parse_all(&text) {
+                if !e.text.contains('\n') {
+                    assert!(
+                        e.text.chars().count() <= 8192,
+                        "the cap leaked: {} characters",
+                        e.text.chars().count()
+                    );
+                }
+            }
+        }
+    }
+
+    /// `str::floor_char_boundary` is unstable; this is the four lines of it a test needs.
+    fn floor_char_boundary(text: &str, at: usize) -> usize {
+        let mut at = at.min(text.len());
+        while !text.is_char_boundary(at) {
+            at -= 1;
+        }
+        at
+    }
+
+    /// xorshift64: enough disorder for a test, and the same disorder every run, so a failure
+    /// reproduces instead of waiting for luck.
+    fn next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
 }

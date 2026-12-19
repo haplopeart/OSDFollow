@@ -35,6 +35,12 @@ windows = { version = "0.62.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[dev-dependencies]
+# Property tests for the code that opens files somebody else wrote (issue 8). Chosen over the
+# fixed-seed generators already in these modules for one thing: shrinking. A failure prints the
+# smallest input that still fails, not a 300-line throwaway string.
+quickcheck = "1"
+
 [target.'cfg(unix)'.dependencies]
 # Only used for setlocale + strftime, so the Date/Time column follows the local date format.
 libc = "0.2"

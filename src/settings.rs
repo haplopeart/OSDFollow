@@ -640,4 +640,151 @@ mod tests {
                 .unwrap();
         assert_eq!(settings.column_state, vec![true, false, true, false]);
     }
+
+    // --- property tests (issue 8) ---
+    //
+    // `settings.json` is read before there is a window to complain in, and the file is the kind a
+    // person edits in Notepad at 2am: wrong type, half written, from a build that had four settings
+    // and now has six. Random bytes cover the corruption; the shaped document below covers the
+    // class random bytes almost never produce, which is valid JSON whose values are wrong.
+    use quickcheck::{Arbitrary, Gen};
+
+    /// The real key names, so a generated document can disagree with the struct the way a hand edit
+    /// does rather than merely being noise.
+    const KEYS: &[&str] = &[
+        "theme",
+        "update_interval_ms",
+        "refresh_interval_lines",
+        "highlight_text",
+        "highlight_case_sensitive",
+        "highlight_color",
+        "filter_text",
+        "filter_component",
+        "filter_thread",
+        "filter_time",
+        "column_state",
+        "print_column",
+        "print_orientation",
+        "find_text",
+        "last_directory",
+        "ignore_existing_lines",
+        "check_for_updates",
+        "update_last_check",
+        "mru",
+        "show_info_pane",
+        "show_details",
+    ];
+
+    /// A JSON value of any shape, to a depth of three. Deeper than that and the recursion is the
+    /// interesting part, not the settings file.
+    fn any_value(g: &mut Gen, depth: u8) -> serde_json::Value {
+        use serde_json::Value as V;
+        let n = 8 - u8::from(depth > 2) * 3;
+        match u8::arbitrary(g) % n {
+            0 => V::Null,
+            1 => V::Bool(bool::arbitrary(g)),
+            2 => V::Number(i64::arbitrary(g).into()),
+            3 => V::String(String::arbitrary(g)),
+            4 => V::Array(Vec::new()),
+            5 => V::Array(
+                (0..u8::arbitrary(g) % 6)
+                    .map(|_| any_value(g, depth + 1))
+                    .collect(),
+            ),
+            6 => {
+                let mut m = serde_json::Map::new();
+                for key in ["clause", "text", "on", "value"] {
+                    m.insert(key.to_owned(), any_value(g, depth + 1));
+                }
+                V::Object(m)
+            }
+            _ => V::Array(
+                (0..u8::arbitrary(g) % 6)
+                    .map(|_| V::Bool(bool::arbitrary(g)))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// A document with the settings file's key names and arbitrary values.
+    #[derive(Clone, Debug)]
+    struct CorruptDoc(serde_json::Value);
+
+    impl Arbitrary for CorruptDoc {
+        fn arbitrary(g: &mut Gen) -> Self {
+            let mut map = serde_json::Map::new();
+            for key in KEYS {
+                if bool::arbitrary(g) {
+                    map.insert((*key).to_owned(), any_value(g, 0));
+                }
+            }
+            CorruptDoc(serde_json::Value::Object(map))
+        }
+    }
+
+    /// Every setting the program reads after loading, run over whatever the file turned into. A
+    /// length that is wrong is a panic in Preferences, which is the failure this is here to catch.
+    fn reads_cleanly(settings: &Settings) -> bool {
+        let shown = settings.shown_columns();
+        let entry = entry("failed to copy", Some(1234));
+        let _ = settings.entry_passes(&entry);
+        let _ = settings.matches_highlight(&entry);
+        let _ = settings.row_colors(&entry, false);
+        let _ = highlight_rgb(settings);
+        settings.clone().touch_mru("C:\\x\\smsts.log");
+        !shown.is_empty() || settings.column_state.iter().all(|c| !c)
+    }
+
+    #[test]
+    fn a_settings_file_of_any_bytes_falls_back_rather_than_stopping_the_window() {
+        fn prop(bytes: Vec<u8>) -> bool {
+            match Settings::from_bytes(&bytes) {
+                // Nothing to check beyond having got here: a panic fails the test by itself.
+                None => true,
+                Some(settings) => reads_cleanly(&settings),
+            }
+        }
+        quickcheck::QuickCheck::new()
+            .tests(3_000)
+            .quickcheck(prop as fn(Vec<u8>) -> bool);
+    }
+
+    #[test]
+    fn a_valid_json_document_of_wrong_values_still_leaves_a_usable_settings_file() {
+        fn prop(CorruptDoc(value): CorruptDoc) -> bool {
+            let text = serde_json::to_string(&value).expect("a value that serialises");
+            match Settings::from_bytes(text.as_bytes()) {
+                // Rejected as not settings: the caller's defaults take over.
+                None => true,
+                Some(settings) => {
+                    // The one invariant every reader after this relies on, and the reason the list
+                    // is normalised at the door rather than guarded in each reader.
+                    settings.column_state.len() == COLUMNS.len() && reads_cleanly(&settings)
+                }
+            }
+        }
+        quickcheck::QuickCheck::new()
+            .tests(3_000)
+            .quickcheck(prop as fn(CorruptDoc) -> bool);
+    }
+
+    #[test]
+    fn what_the_program_writes_it_reads_back_except_for_a_column_list_it_has_to_complete() {
+        // `save` then `load` is the whole point of the file, so the only thing reading it back may
+        // change is the length of the column list, and only to the number of columns.
+        fn prop(columns: Vec<bool>, words: Vec<String>, recent: Vec<String>) -> bool {
+            let mut settings = Settings::default();
+            settings.column_state = columns.clone();
+            settings.highlight_text = words;
+            settings.mru = recent;
+            let json = serde_json::to_vec_pretty(&settings).expect("settings serialise");
+            let mut want = columns;
+            want.resize(COLUMNS.len(), true);
+            settings.column_state = want;
+            Settings::from_bytes(&json) == Some(settings)
+        }
+        quickcheck::QuickCheck::new()
+            .tests(2_000)
+            .quickcheck(prop as fn(Vec<bool>, Vec<String>, Vec<String>) -> bool);
+    }
 }

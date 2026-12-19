@@ -98,10 +98,13 @@ fn parse_time(s: &str) -> Option<(u32, u32, u32, u32)> {
     if it.next().is_some() {
         return None;
     }
-    // The milliseconds and the zone offset are glued together: "015+060".
-    let cut = tail.find(['+', '-']).unwrap_or(tail.len().min(3));
-    let ms = digits(&tail[..cut])?;
-    Some((h, mi, se, ms))
+    // The milliseconds and the zone offset are glued together: "015+060". The digits are counted as
+    // characters, not as a byte offset into the tail: a log with `time="1:1:1.1é"` used to cut at
+    // `len().min(3)`, which landed inside the é, and a byte index inside a character is a panic
+    // rather than a rejected attribute. The fuzzer found it in seconds.
+    let head = tail.split(['+', '-']).next().unwrap_or_default();
+    let ms: String = head.chars().take(3).collect();
+    Some((h, mi, se, digits(&ms)?))
 }
 
 /// The `thread` attribute is a decimal id, sometimes written in hex.
@@ -688,6 +691,116 @@ pub fn parse_all(text: &str) -> Vec<Entry> {
     out
 }
 
+/// How a file's bytes are turned into text, decided once from its byte order mark.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Encoding {
+    /// Nothing read yet, or not enough of a byte order mark to go on.
+    #[default]
+    Unknown,
+    Utf16Le,
+    Utf8,
+}
+
+/// The original reads ANSI and Unicode logs; lossy UTF-8 plus UTF-16LE covers both. Alongside the
+/// text it returns the bytes at the end that are only part of a character, for the reader to put
+/// in front of the next block: following a live file means a read can land between the two halves
+/// of a UTF-16 unit or in the middle of a UTF-8 sequence, and decoding those halves anyway turns
+/// everything after that point into `?`.
+pub fn decode(bytes: &[u8], encoding: &mut Encoding) -> (String, Vec<u8>) {
+    if *encoding == Encoding::Unknown {
+        // The byte order mark is the only thing that says which of the two this is, and a read can
+        // catch part of it; part of a mark waits for the rest instead of guessing.
+        if bytes.starts_with(&[0xFF, 0xFE]) {
+            *encoding = Encoding::Utf16Le;
+            return decode_utf16(&bytes[2..]);
+        }
+        if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            *encoding = Encoding::Utf8;
+            return decode_utf8(&bytes[3..]);
+        }
+        if [0xFF].as_slice().starts_with(bytes) || [0xEF, 0xBB].starts_with(bytes) {
+            return (String::new(), bytes.to_vec());
+        }
+        *encoding = Encoding::Utf8;
+    }
+    match *encoding {
+        Encoding::Utf16Le => decode_utf16(bytes),
+        _ => decode_utf8(bytes),
+    }
+}
+
+/// What the held-back bytes become once the file has stopped growing: everything the lossy decoder
+/// can make of them, with nothing left waiting for a rest that is not coming. A one-shot read of the
+/// same file replaces a truncated character where it stands, so a file followed to its end has to
+/// say the same thing as the same file opened - otherwise the last character of a log differs
+/// depending on whether you were watching when it was written.
+pub fn decode_finished(bytes: Vec<u8>, encoding: Encoding) -> String {
+    match encoding {
+        Encoding::Utf16Le => {
+            let units: Vec<u16> = bytes
+                .chunks(2)
+                .filter(|c| c.len() == 2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
+            String::from_utf16_lossy(&units)
+        }
+        // Undecided means there was never a whole byte order mark to decide on; UTF-8 replaces the
+        // stray bytes the way a read of those bytes alone does.
+        _ => String::from_utf8_lossy(&bytes).into_owned(),
+    }
+}
+
+/// UTF-16LE. A trailing odd byte is half a unit, and a trailing high surrogate is half a
+/// character: an emoji is written as two units, so a read landing between them decodes as two `?`
+/// unless the first half waits for the second. Holding only the odd byte was not enough - the
+/// property test over a log containing an emoji is what showed it.
+fn decode_utf16(bytes: &[u8]) -> (String, Vec<u8>) {
+    let whole = bytes.len() - bytes.len() % 2;
+    let high_surrogate = whole >= 2
+        && (0xD800..=0xDBFF).contains(&u16::from_le_bytes([bytes[whole - 2], bytes[whole - 1]]));
+    let keep = if high_surrogate { whole - 2 } else { whole };
+    let units: Vec<u16> = bytes[..keep]
+        .chunks(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    (String::from_utf16_lossy(&units), bytes[keep..].to_vec())
+}
+
+/// UTF-8. A buffer can hold both bytes that will never be legal and the start of a character whose
+/// rest has not arrived, and the two need opposite treatment: replace those, wait for this. Deciding
+/// once for the whole buffer - which is what a single `error_len` check does - replaced a character
+/// that had begun at the end of a block and then replaced its continuation bytes as they arrived in
+/// the next block, so one é came out as two `?`. A lossy read of the same bytes in one go gets it
+/// right, and following a file has to agree with reading it.
+fn decode_utf8(bytes: &[u8]) -> (String, Vec<u8>) {
+    let mut text = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    loop {
+        match std::str::from_utf8(rest) {
+            Ok(text_ok) => {
+                text.push_str(text_ok);
+                return (text, Vec::new());
+            }
+            Err(e) => {
+                // Everything before the error is legal and goes in as it stands.
+                let valid = e.valid_up_to();
+                text.push_str(&String::from_utf8_lossy(&rest[..valid]));
+                let tail = &rest[valid..];
+                match e.error_len() {
+                    // An illegal run: one replacement for it, the way a lossy read replaces it, and
+                    // on with whatever follows.
+                    Some(n) => {
+                        text.push('\u{FFFD}');
+                        rest = &tail[n.min(tail.len())..];
+                    }
+                    // Not illegal, only unfinished: hold it for the next block.
+                    None => return (text, tail.to_vec()),
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1051,5 +1164,348 @@ mod tests {
         x ^= x << 17;
         *state = x;
         x
+    }
+
+    #[test]
+    fn a_time_attribute_with_text_in_it_is_rejected_rather_than_fatal() {
+        // What the fuzzer found first: the milliseconds were cut out of the tail at a byte count, so
+        // a `time` attribute holding anything non-ASCII put the cut inside a character, and a byte
+        // index inside a character is a panic, not a rejected attribute. A log line from a machine
+        // whose locale puts text there is exactly that.
+        for time in ["1:1:1.1é", "1:1:1.é", "1:1:1.\u{1F600}+060"] {
+            let line =
+                format!("<![LOG[copying]LOG]!><time=\"{time}\" date=\"01-01-2026\" type=\"1\">");
+            // A time the reader will not take brings the line back to its raw text, the way every
+            // other attribute it rejects does (`parse_markup`); what it must not do is stop the
+            // program on the way.
+            assert_eq!(parse_all(&line)[0].text, line, "{time}");
+        }
+        // The shapes that are legal, zone tail and all, keep their milliseconds.
+        for time in ["1:1:1.015+060", "1:1:1.015-060"] {
+            let line =
+                format!("<![LOG[copying]LOG]!><time=\"{time}\" date=\"01-01-2026\" type=\"1\">");
+            let entry = &parse_all(&line)[0];
+            assert_eq!(entry.text, "copying", "{time}");
+            assert_eq!(
+                entry.when_ms,
+                Some(days_from_civil(2026, 1, 1) * 86_400_000 + 3_600_000 + 60_000 + 1_000 + 15),
+                "{time}"
+            );
+        }
+    }
+
+    // --- bytes to text ---    /// Decodes a finished file in one block, the way opening it does.
+    fn one_block(bytes: &[u8]) -> String {
+        let mut encoding = Encoding::Unknown;
+        let (text, carry) = decode(bytes, &mut encoding);
+        assert!(
+            carry.is_empty(),
+            "a finished file left {} bytes over",
+            carry.len()
+        );
+        text
+    }
+
+    /// The same bytes as two reads with the reader's held-back bytes between them, which is what
+    /// following a growing file looks like from inside the decoder.
+    fn two_blocks(bytes: &[u8], cut: usize) -> String {
+        let mut encoding = Encoding::Unknown;
+        let (mut text, mut carry) = decode(&bytes[..cut], &mut encoding);
+        carry.extend_from_slice(&bytes[cut..]);
+        let (rest, _) = decode(&carry, &mut encoding);
+        text.push_str(&rest);
+        text
+    }
+
+    #[test]
+    fn a_log_cut_between_the_two_bytes_of_a_character_still_says_the_same_thing() {
+        // Following a live file reads whatever was appended since the last poll, so a read lands
+        // between the halves of a character as often as not. Consuming those halves used to move
+        // the read position a byte ahead of the characters, which turned everything after it in a
+        // UTF-16 log into `?`. The three shapes ConfigMgr logs come in all get split at every
+        // byte they can be split at.
+        let text = "line one\n<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" \
+                    type=\"1\" thread=\"2\">\nune ligne avec é \u{1F600}\n";
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(text.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        let utf8_marked = format!("\u{feff}{text}").into_bytes();
+        for (name, bytes) in [
+            ("utf-16le", utf16.as_slice()),
+            ("utf-8 with a mark", utf8_marked.as_slice()),
+            ("utf-8", text.as_bytes()),
+        ] {
+            let whole = one_block(bytes);
+            for cut in 0..=bytes.len() {
+                let read = two_blocks(bytes, cut);
+                assert_eq!(read, whole, "{name} split at byte {cut}");
+                let _ = parse_all(&read);
+            }
+        }
+    }
+
+    #[test]
+    fn a_character_still_being_written_waits_for_the_rest_of_it() {
+        // The two halves of the same decision, spelled out: a block that ends in half a character
+        // says nothing about it and hands the half back, and the next block finishes it.
+        let mut encoding = Encoding::Unknown;
+        let (text, mut carry) = decode(&[0xFF, 0xFE, 0xAC], &mut encoding);
+        assert_eq!(text, "");
+        assert_eq!(carry, vec![0xAC]);
+        carry.push(0x20);
+        assert_eq!(decode(&carry, &mut encoding).0, "\u{20AC}");
+
+        let mut encoding = Encoding::Unknown;
+        let (text, mut carry) = decode(b"caf\xC3", &mut encoding);
+        assert_eq!(text, "caf");
+        assert_eq!(carry, vec![0xC3]);
+        carry.push(0xA9);
+        assert_eq!(decode(&carry, &mut encoding).0, "é");
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_removed_only_at_the_start() {
+        let bytes = [
+            0xEF, 0xBB, 0xBF, b'h', b'e', b'l', b'l', b'o', 0xEF, 0xBB, 0xBF, b'!',
+        ];
+        assert_eq!(one_block(&bytes), "hello\u{feff}!");
+        // A body read after the first block has no mark to remove: the mark belongs to the file's
+        // opening bytes, and a later one is content.
+        let mut encoding = Encoding::Utf8;
+        assert!(decode(&bytes, &mut encoding).0.starts_with('\u{feff}'));
+    }
+
+    #[test]
+    fn a_character_broken_across_two_reads_is_one_character() {
+        // The other half of the same rule as the tests above, and the one a stray byte exposes: a
+        // buffer holding an illegal run *and* the beginning of a character has to replace the illegal
+        // run and wait for the character. Replacing the begun character instead of waiting for it is
+        // what turned one character into two `?` when a read boundary fell between the two.
+        let bytes = [0x00, 0x80, 0xC2, 0x80];
+        let mut encoding = Encoding::Unknown;
+        let whole = decode(&bytes, &mut encoding);
+        assert_eq!(whole.0, "\0\u{FFFD}\u{80}", "a read of the whole file");
+
+        let mut read = Encoding::Unknown;
+        let (mut text, carry) = decode(&bytes[..3], &mut read);
+        assert_eq!(carry, vec![0xC2], "the character that has begun waits");
+        // The next read is the held-back bytes with whatever arrived since in front of them, which is
+        // what the reader does - a held-back byte decoded on its own would say `?` and be wrong.
+        let mut next = carry;
+        next.extend_from_slice(&bytes[3..]);
+        let (tail, _) = decode(&next, &mut read);
+        text.push_str(&tail);
+        assert_eq!(text, whole.0, "one character, not two");
+    }
+
+    // --- property tests (issue 8) ---
+    //
+    // `fuzz/` is the coverage-guided half of this. These are the half that stays in the stable gate,
+    // because a fuzz job gets turned down for cost and a PR gate does not. A random `String` almost
+    // never spells `<![LOG[`, so the alphabet is fragments of the shapes the reader branches on, and
+    // what quickcheck adds over the fixed-seed tests above is shrinking: a failure prints the few
+    // fragments that broke it, in a form that reads like a log.
+    use quickcheck::Gen;
+
+    /// The alphabet. Everything the parse branches on in some shape: markers that stop halfway,
+    /// attributes with one quote and no value, the legacy groups, a thread that is not a number, a
+    /// type that is, control characters, an astral character that is two UTF-16 units, and a line
+    /// longer than the cap.
+    fn frags() -> &'static [String] {
+        static POOL: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+        POOL.get_or_init(|| {
+            [
+                "<![LOG[",
+                "]LOG]!>",
+                "<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" component=\"C\" \
+                 type=\"1\" thread=\"2\" file=\"f.vbs:1\">",
+                // Attributes with the shapes that are legal in a file and surprising in a parser:
+                // no closing quote, an empty value, a non-numeric thread, a type out of range.
+                "<![LOG[a]LOG]!><time=",
+                "<![LOG[a]LOG]!><time=\"\" date=\"\" type=\"\" thread=\"\" file=\"\">",
+                "<![LOG[a]LOG]!><thread=\"-1\" type=\"99\">",
+                "<![LOG[a]LOG]!><time=\"99:99:99.9999\" date=\"13-45-2026\">",
+                "$$<x>$$Module | 01-01-2026 01:01:01.100 computer 1 : text",
+                "$$Module | 01-01-2026 01:01:01.100 computer 1 : text",
+                "$$Module | Jan 01 2026 01:01:01.100 computer x : text",
+                "$$",
+                "error: something failed",
+                "WARNING",
+                "Failed",
+                "\"",
+                "\0",
+                "\u{1F600}",
+                "\r",
+                "\n",
+                "\r\n",
+                "﻿",
+                &"y".repeat(9_000),
+                "",
+                " ",
+                "~",
+            ]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect()
+        })
+    }
+
+    /// One fragment, by index. Shrinking walks the indices downwards, so the repro is a list of
+    /// fragments rather than a byte count into a generated string.
+    #[derive(Clone)]
+    struct Frag(usize);
+
+    impl std::fmt::Debug for Frag {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            // Escaped, so a shrunk failure is one line that reads like a log rather than a paragraph
+            // with raw newlines and control characters in it.
+            write!(f, "{:?}", frags()[self.0])
+        }
+    }
+
+    impl quickcheck::Arbitrary for Frag {
+        fn arbitrary(g: &mut Gen) -> Self {
+            Frag(usize::arbitrary(g) % frags().len())
+        }
+
+        fn shrink(&self) -> Box<dyn Iterator<Item = Self>> {
+            Box::new((0..self.0).map(Frag))
+        }
+    }
+
+    fn joined(shapes: &[Frag]) -> String {
+        shapes.iter().map(|f| frags()[f.0].as_str()).collect()
+    }
+
+    /// The line cap in characters, the number `cap_line` enforces and the test above names.
+    const LINE_CAP: usize = 8_192;
+
+    #[test]
+    fn any_bytes_say_the_same_thing_whatever_point_a_poll_lands_at() {
+        // The property the held-back-bytes fix rests on, over input no fixture contains: a poll
+        // reads whatever was appended since the last one, so the split can land anywhere - inside a
+        // byte order mark, between the two bytes of a UTF-16 unit, between a surrogate pair, in the
+        // middle of a three-byte UTF-8 character, or on bytes that will never be legal. Chunked text
+        // must equal one read of the whole file, once the bytes each of them ends on are settled the
+        // way the reader settles them at the end of a file.
+        fn prop(body: Vec<u8>, marks: u8, cuts: Vec<u8>) -> bool {
+            // The decoder's three shapes are forced, because a random byte string rarely begins with
+            // a mark and the UTF-16 path would go untested.
+            let mut bytes: Vec<u8> = match marks % 3 {
+                0 => Vec::new(),
+                1 => vec![0xFF, 0xFE],
+                _ => vec![0xEF, 0xBB, 0xBF],
+            };
+            bytes.extend_from_slice(&body);
+
+            let mut encoding = Encoding::Unknown;
+            let (mut whole, whole_tail) = decode(&bytes, &mut encoding);
+            whole.push_str(&decode_finished(whole_tail, encoding));
+
+            let mut polled = Encoding::Unknown;
+            let mut text = String::new();
+            let mut carry = Vec::new();
+            let mut at = 0;
+            let mut i = 0;
+            while at < bytes.len() {
+                let step = cuts
+                    .get(i % cuts.len().max(1))
+                    .map_or(1, |b| *b as usize % 5 + 1);
+                i += 1;
+                let end = (at + step).min(bytes.len());
+                let mut buf = std::mem::take(&mut carry);
+                buf.extend_from_slice(&bytes[at..end]);
+                let (piece, tail) = decode(&buf, &mut polled);
+                carry = tail;
+                text.push_str(&piece);
+                at = end;
+            }
+            text.push_str(&decode_finished(carry, polled));
+            // The same text, and the same decision about what the file is encoded in: a decoder that
+            // agrees on the characters but not on the encoding will diverge on the next read.
+            text == whole && polled == encoding
+        }
+        quickcheck::QuickCheck::new()
+            .tests(5_000)
+            .quickcheck(prop as fn(Vec<u8>, u8, Vec<u8>) -> bool);
+    }
+
+    #[test]
+    fn fragments_of_every_shape_in_any_order_never_panic_and_never_leak_the_cap() {
+        fn prop(shapes: Vec<Frag>) -> bool {
+            for e in parse_all(&joined(&shapes)) {
+                if !e.text.contains('\n') && e.text.chars().count() > LINE_CAP {
+                    return false;
+                }
+            }
+            true
+        }
+        quickcheck::QuickCheck::new()
+            .tests(3_000)
+            .quickcheck(prop as fn(Vec<Frag>) -> bool);
+    }
+
+    #[test]
+    fn a_line_at_a_time_agrees_with_the_whole_file_for_any_shaped_input() {
+        // The follow reader pushes one line per newline it finds and flushes at close; opening the
+        // file calls `parse_all`. Same entries, whatever the fragments are - this is the invariant
+        // the corpus test above checks, run over input nobody wrote by hand.
+        fn prop(shapes: Vec<Frag>, block: usize) -> bool {
+            let text = joined(&shapes);
+            let whole: Vec<_> = parse_all(&text).iter().map(identity).collect();
+            let chars: Vec<char> = text.chars().collect();
+            let block = block % 64 + 1;
+            let mut acc = LineAccumulator::new();
+            let mut got = Vec::new();
+            let mut partial = String::new();
+            let mut lines_seen = 0usize;
+            for chunk in chars.chunks(block) {
+                let mut piece = partial.clone();
+                piece.extend(chunk);
+                let mut lines: Vec<&str> = piece.split('\n').collect();
+                partial = lines.pop().unwrap_or_default().to_owned();
+                for line in lines {
+                    lines_seen += 1;
+                    // One trailing CR at most, which is what `str::lines` and `read_more` strip.
+                    if let Some(e) = acc.push(line.strip_suffix('\r').unwrap_or(line), lines_seen) {
+                        got.push(identity(&e));
+                    }
+                }
+            }
+            // A file that has stopped growing flushes the line it ends on, even one that never saw
+            // a newline: hand-written, cut short by a full disk, or appended without one. The tail is
+            // pushed as it stands - `str::lines` strips a CR only when a LF follows it, so a file
+            // that ends in CR really does end in CR.
+            if !partial.is_empty() {
+                lines_seen += 1;
+                if let Some(e) = acc.push(&partial, lines_seen) {
+                    got.push(identity(&e));
+                }
+            }
+            if let Some(e) = acc.finish() {
+                got.push(identity(&e));
+            }
+            got == whole
+        }
+        quickcheck::QuickCheck::new()
+            .tests(3_000)
+            .quickcheck(prop as fn(Vec<Frag>, usize) -> bool);
+    }
+
+    #[test]
+    fn any_sequence_of_lines_leaves_the_accumulator_empty_once_it_is_closed() {
+        // Closing the accumulator is what switching files and closing tabs do. A half-open markup
+        // entry has to come out as an entry or as nothing, and once it has come out the state has to
+        // be spent: a second flush that produced text again would duplicate the last entry.
+        fn prop(shapes: Vec<Frag>) -> bool {
+            let mut acc = LineAccumulator::new();
+            for (i, shape) in shapes.iter().enumerate() {
+                let _ = acc.push(&frags()[shape.0], i + 1);
+            }
+            let _ = acc.finish();
+            acc.finish().is_none()
+        }
+        quickcheck::QuickCheck::new()
+            .tests(3_000)
+            .quickcheck(prop as fn(Vec<Frag>) -> bool);
     }
 }

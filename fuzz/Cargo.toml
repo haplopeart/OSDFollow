@@ -1,0 +1,45 @@
+[package]
+name = "osdfollow-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+# The library target of the program itself: the windowless half, which is also the part that opens
+# files somebody else wrote. libFuzzer cannot link against a `[[bin]]`, which is why that half is a
+# library at all.
+[dependencies.osdfollow]
+path = ".."
+
+# Prevent this from interfering with workspaces
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "parse_log"
+path = "fuzz_targets/parse_log.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "push_lines"
+path = "fuzz_targets/push_lines.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "decode_polls"
+path = "fuzz_targets/decode_polls.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "settings_file"
+path = "fuzz_targets/settings_file.rs"
+test = false
+doc = false

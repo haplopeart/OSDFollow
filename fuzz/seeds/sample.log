@@ -1,0 +1,12 @@
+<![LOG[OSDFollow started]LOG]!><time="09:15:04.012+060" date="12-17-2026" component="Viewer" context="" type="1" thread="4012" file="main.rs:1">
+<![LOG[Microsoft.BDD.Utility gathered 128 properties]LOG]!><time="09:15:04.980+060" date="12-17-2026" component="ZTIGather" context="" type="1" thread="4012" file="gather.vbs:118">
+<![LOG[About to run command: wmic.exe /namespace:\\root\cimv2 path Win32_ComputerSystem]LOG]!><time="09:15:05.220+060" date="12-17-2026" component="LSUSSClient" context="" type="1" thread="4012" file="lsuss.exe">
+<![LOG[The following warning was returned by WMI: 8021 - invalid class]LOG]!><time="09:15:06.001+060" date="12-17-2026" component="ZTIGather" context="" type="2" thread="4012" file="gather.vbs:904">
+<![LOG[Unable to determine the role of this computer. This is probably not a failure.]LOG]!><time="09:15:06.410+060" date="12-17-2026" component="ZTIGather" context="" type="1" thread="5188" file="gather.vbs:1204">
+<![LOG[The task sequence engine could not connect to the distribution point: the connection failed]LOG]!><time="09:15:07.410+060" date="12-17-2026" component="TSManager" context="" type="3" thread="5188" file="tsmanager.exe">
+<![LOG[Failover cluster lookup succeeded, 0 clusters found]LOG]!><time="09:15:08.010+060" date="12-17-2026" component="TSManager" context="" type="1" thread="5188" file="tsmanager.exe">
+<![LOG[This entry is spread over two lines
+and the second part ends here]LOG]!><time="09:15:09.010+060" date="12-17-2026" component="MultiLine" context="" type="1" thread="4012" file="test.log:8">
+<![LOG[Finished processing, exit code = 0]LOG]!><time="09:15:10.515+060" date="12-17-2026" component="Viewer" context="" type="1" thread="4012" file="main.rs:99">
+<![LOG[Error: 0x80070005 Access is denied copying Out-of-Box Drivers]LOG]!><time="09:15:11.250+060" date="12-17-2026" component="LDISM" context="" type="3" thread="6580" file="ldism.exe">
+12-17-2026 09:15:12.001+060 thread=6580 (0x19B4) A plain legacy line without trace markup.

@@ -51,6 +51,24 @@ only a person looking at a window can settle; [shots/click-through.md](shots/cli
 Other flags: `--version` (or `-V`, which prints the version, the edition, the commit and the target it
 was built for), `--theme dark|light|system`, `--screenshot out.png`, `--dialog <name>`, `--pixels`.
 
+The core job is opening a log someone handed over, so the reader is tested two ways. Property tests run in
+`cargo test`: any bytes decoded at any poll boundary say what one read of the same file says, any sequence
+of log-shaped fragments reads the same line at a time as a whole file, and any corrupt `settings.json`
+leaves a settings file the interface can read. `quickcheck` shrinks a failure to the input that caused it.
+Then [fuzz/](fuzz) holds four libFuzzer targets for inputs nobody thought of, which is how a `time`
+attribute containing `é` - a panic on a byte index inside a character - turned up. They need a nightly
+toolchain, so they run on a daily schedule ([.github/workflows/fuzz.yml](.github/workflows/fuzz.yml))
+rather than on every push; one target for a minute locally:
+
+```
+mkdir -p fuzz/corpus/parse_log
+cargo +nightly fuzz run parse_log fuzz/corpus/parse_log fuzz/seeds -- -max_total_time=60
+```
+
+The parser, the settings file, the locale calls and the synthetic log generator are a library target
+(`src/lib.rs`) so those targets can reach them; the binary owns the application and nothing in the library
+refers to it.
+
 ## Making a log to test on
 
 `--make-test-log` writes a synthetic log and exits, so a comparison run, a scale test or a fuzz seed

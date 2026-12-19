@@ -1,0 +1,44 @@
+OSDFollow started$$<$TSManager><$12-17-2026 00:00:00.000+00000><$thread=4012 (0xFAC)>
+~Dropped tilde.$$<$Viewer><$12-17-2026 09:15:12.001+00000><$thread=6580 (0x19B4)>  ~ 
+A legacy line with only one group.$$<$Viewer>
+]LOG]!>
+TSManager gathered 128 properties$$<$TSManager><$12-17-2026 00:00:00.000+00000><$thread=4012 (0xFAC)>
+ZTIGatherStarting the task sequence engine$$<$ZTIGather><$12-18-2026 00:00:01.053+00000><$thread=5188 (0x1444)>
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class$$<$LSUSSClient><$12-19-2026 00:00:02.106+00000><$thread=6580 (0x19B4)>
+LDISMUnable to determine the role of this computer. This is probably not a failure.$$<$LDISM><$12-20-2026 00:00:03.159+00000><$thread=7724 (0x1E2C)>
+ViewerCould not connect to the distribution point: the connection failed$$<$Viewer><$12-21-2026 00:00:04.212+00000><$thread=4012 (0xFAC)>
+TSManagerFailover cluster lookup succeeded, 0 clusters found$$<$TSManager><$12-22-2026 00:00:05.265+00000><$thread=5188 (0x1444)>
+ZTIGatherCopying the package to the cache$$<$ZTIGather><$12-23-2026 00:00:06.318+00000><$thread=6580 (0x19B4)>
+LSUSSClientAccess is denied reading the source directory$$<$LSUSSClient><$12-24-2026 00:00:07.371+00000><$thread=7724 (0x1E2C)>
+LDISMA warning that only says warn$$<$LDISM><$12-17-2026 00:00:08.424+00000><$thread=4012 (0xFAC)>
+ViewerExit code = 0$$<$Viewer><$12-18-2026 00:00:09.477+00000><$thread=5188 (0x1444)>
+TSManager gathered 128 properties$$<$TSManager><$12-19-2026 00:00:10.530+00000><$thread=6580 (0x19B4)>
+ZTIGatherStarting the task sequence engine$$<$ZTIGather><$12-20-2026 00:00:11.583+00000><$thread=7724 (0x1E2C)>
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class$$<$LSUSSClient><$12-21-2026 00:00:12.636+00000><$thread=4012 (0xFAC)>
+LDISMUnable to determine the role of this computer. This is probably not a failure.$$<$LDISM><$12-22-2026 00:00:13.689+00000><$thread=5188 (0x1444)>
+ViewerCould not connect to the distribution point: the connection failed$$<$Viewer><$12-23-2026 00:00:14.742+00000><$thread=6580 (0x19B4)>
+TSManagerFailover cluster lookup succeeded, 0 clusters found$$<$TSManager><$12-24-2026 00:00:15.795+00000><$thread=7724 (0x1E2C)>
+ZTIGatherCopying the package to the cache$$<$ZTIGather><$12-17-2026 00:00:16.848+00000><$thread=4012 (0xFAC)>
+LSUSSClientAccess is denied reading the source directory$$<$LSUSSClient><$12-18-2026 00:00:17.901+00000><$thread=5188 (0x1444)>
+LDISMA warning that only says warn$$<$LDISM><$12-19-2026 00:00:18.954+00000><$thread=6580 (0x19B4)>
+ViewerExit code = 0$$<$Viewer><$12-20-2026 00:00:19.007+00000><$thread=7724 (0x1E2C)>
+TSManager gathered 128 properties$$<$TSManager><$12-21-2026 00:00:20.060+00000><$thread=4012 (0xFAC)>
+ZTIGatherStarting the task sequence engine$$<$ZTIGather><$12-22-2026 00:00:21.113+00000><$thread=5188 (0x1444)>
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class$$<$LSUSSClient><$12-23-2026 00:00:22.166+00000><$thread=6580 (0x19B4)>
+LDISMUnable to determine the role of this computer. This is probably not a failure.$$<$LDISM><$12-24-2026 00:00:23.219+00000><$thread=7724 (0x1E2C)>
+ViewerCould not connect to the distribution point: the connection failed$$<$Viewer><$12-17-2026 00:00:24.272+00000><$thread=4012 (0xFAC)>
+TSManagerFailover cluster lookup succeeded, 0 clusters found$$<$TSManager><$12-18-2026 00:00:25.325+00000><$thread=5188 (0x1444)>
+ZTIGatherCopying the package to the cache$$<$ZTIGather><$12-19-2026 00:00:26.378+00000><$thread=6580 (0x19B4)>
+LSUSSClientAccess is denied reading the source directory$$<$LSUSSClient><$12-20-2026 00:00:27.431+00000><$thread=7724 (0x1E2C)>
+LDISMA warning that only says warn$$<$LDISM><$12-21-2026 00:00:28.484+00000><$thread=4012 (0xFAC)>
+ViewerExit code = 0$$<$Viewer><$12-22-2026 00:00:29.537+00000><$thread=5188 (0x1444)>
+TSManager gathered 128 properties$$<$TSManager><$12-23-2026 00:00:30.590+00000><$thread=6580 (0x19B4)>
+ZTIGatherStarting the task sequence engine$$<$ZTIGather><$12-24-2026 00:00:31.643+00000><$thread=7724 (0x1E2C)>
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class$$<$LSUSSClient><$12-17-2026 00:00:32.696+00000><$thread=4012 (0xFAC)>
+LDISMUnable to determine the role of this computer. This is probably not a failure.$$<$LDISM><$12-18-2026 00:00:33.749+00000><$thread=5188 (0x1444)>
+ViewerCould not connect to the distribution point: the connection failed$$<$Viewer><$12-19-2026 00:00:34.802+00000><$thread=6580 (0x19B4)>
+TSManagerFailover cluster lookup succeeded, 0 clusters found$$<$TSManager><$12-20-2026 00:00:35.855+00000><$thread=7724 (0x1E2C)>
+ZTIGatherCopying the package to the cache$$<$ZTIGather><$12-21-2026 00:00:36.908+00000><$thread=4012 (0xFAC)>
+LSUSSClientAccess is denied reading the source directory$$<$LSUSSClient><$12-22-2026 00:00:37.961+00000><$thread=5188 (0x1444)>
+LDISMA warning that only says warn$$<$LDISM><$12-23-2026 00:00:38.014+00000><$thread=6580 (0x19B4)>
+ViewerExit code = 0$$<$Viewer><$12-24-2026 00:00:39.067+00000><$thread=7724 (0x1E2C)>

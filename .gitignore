@@ -1,5 +1,10 @@
 /target
 
+# `--mechanics-check` writes these two; the published worksheet is shots/click-through.md, and the
+# report is a measurement of one build on one machine, so neither belongs in a commit.
+/mechanics-report.json
+/click-through.md
+
 # Working notes from the reverse-engineering pass are kept on disk but only the analysis is
 # published. The raw Ghidra pseudocode dumps of the Microsoft binary stay out of the repository:
 # MECHANICS.md cites the address or instruction for every rule, which is the part worth reading.

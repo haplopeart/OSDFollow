@@ -36,7 +36,21 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   Windows only, through the system's own HTTP stack, so no TLS library joins the dependency tree and the
   machine's proxy and certificate policy is respected. Self-update is not implemented - see the README
   and issues #2 and #5 for why not yet.
+* Property tests over the two surfaces that open files somebody else wrote: any bytes decoded at any poll
+  boundary say what one read of the same file says, any sequence of log-shaped fragments reads the same
+  line at a time as it does as a whole file, and any bytes - or valid JSON whose values are all the wrong
+  type - leave `settings.json` in a state the interface can read. `quickcheck` shrinks a failure to the
+  input that caused it, which the fixed-seed boundary tests above cannot.
+* `fuzz/`: four libFuzzer targets - `parse_log`, `push_lines`, `decode_polls`, `settings_file` - seeded
+  with `--make-test-log` output and the boundary shapes (a file cut short, a byte order mark half
+  arrived). `.github/workflows/fuzz.yml` runs each for a minute daily and on demand; they need a nightly
+  toolchain, which is why they are scheduled rather than on every push, and the property tests are what a
+  push gets. The first run of these targets found a panic, recorded under Fixed.
+* The windowless half of the program - the parser, the settings file, the locale calls and the synthetic
+  log generator - is a library target (`src/lib.rs`), because libFuzzer cannot link against a `[[bin]]`.
+  The binary still owns the application; none of those modules refer to it.
 * `SECURITY.md`, `CONTRIBUTING.md`, `.gitattributes`, a bug report template and `.github/FUNDING.yml`.
+
 * `PORTABILITY.md`: which of the eight targets has been **run**, which has only been compiled, where
   the evidence came from, and what a first run on each is likely to show - elevation prompts that have
   never fired, a theme read that only GNOME answers, Courier New substitution, Wayland and high-DPI.
@@ -80,6 +94,25 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 
 ### Fixed
 
+* A `time` attribute holding anything non-ASCII stopped the program. The milliseconds were cut out of the
+  attribute at a byte count, so `time="1:1:1.1é"` put the cut inside a character, and a byte index inside a
+  character is a panic rather than a rejected attribute. Found by the fuzzer within seconds of it existing.
+  Such a line now reads as a markup line whose time is not understood, the way every other attribute the
+  reader rejects already does.
+* One character used to arrive as two `?` when a read boundary fell just after an illegal byte. A block
+  containing both an illegal run and the beginning of a character replaced the begun character instead of
+  waiting for it, then replaced its continuation bytes when they arrived. It now replaces the illegal run
+  and waits for the unfinished character, which is what a lossy read of the same bytes in one go does, and
+  is the difference between following a file and opening it.
+* A log whose last line never got a newline showed every line but that one. Once a poll finds the file has
+  stopped growing, the line it ends on is content and not a fragment: hand written, cut short by a full
+  disk, or appended by something that never wrote a newline.
+* Following a log that ends in the middle of a character dropped those bytes silently, where opening the
+  same file replaced them. The held-back bytes are now settled by the same rule at the end of a file, so a
+  log says the same thing whether it was opened or watched.
+* A line ending in two carriage returns read differently while following a file than after re-opening it:
+  every trailing `CR` was stripped, while `str::lines` - what a re-parse uses - strips the one before the
+  newline.
 * The stale `app/mechanics.json` lookup is gone; the sheet lives at the top level of the repository.
 * A doc comment about the Courier New font, stranded above the window-icon function by the commit that
   added the icon, is back on the function it describes.

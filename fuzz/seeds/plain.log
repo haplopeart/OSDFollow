@@ -1,0 +1,45 @@
+OSDFollow started
+An error in a plain file
+This failed, and there is a failover path too
+Only a warn here
+]LOG]!>
+TSManager gathered 128 properties
+ZTIGatherStarting the task sequence engine
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class
+LDISMUnable to determine the role of this computer. This is probably not a failure.
+ViewerCould not connect to the distribution point: the connection failed
+TSManagerFailover cluster lookup succeeded, 0 clusters found
+ZTIGatherCopying the package to the cache
+LSUSSClientAccess is denied reading the source directory
+LDISMA warning that only says warn
+ViewerExit code = 0
+TSManager gathered 128 properties
+ZTIGatherStarting the task sequence engine
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class
+LDISMUnable to determine the role of this computer. This is probably not a failure.
+ViewerCould not connect to the distribution point: the connection failed
+TSManagerFailover cluster lookup succeeded, 0 clusters found
+ZTIGatherCopying the package to the cache
+LSUSSClientAccess is denied reading the source directory
+LDISMA warning that only says warn
+ViewerExit code = 0
+TSManager gathered 128 properties
+ZTIGatherStarting the task sequence engine
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class
+LDISMUnable to determine the role of this computer. This is probably not a failure.
+ViewerCould not connect to the distribution point: the connection failed
+TSManagerFailover cluster lookup succeeded, 0 clusters found
+ZTIGatherCopying the package to the cache
+LSUSSClientAccess is denied reading the source directory
+LDISMA warning that only says warn
+ViewerExit code = 0
+TSManager gathered 128 properties
+ZTIGatherStarting the task sequence engine
+LSUSSClientThe following warning was returned by WMI: 8021 - invalid class
+LDISMUnable to determine the role of this computer. This is probably not a failure.
+ViewerCould not connect to the distribution point: the connection failed
+TSManagerFailover cluster lookup succeeded, 0 clusters found
+ZTIGatherCopying the package to the cache
+LSUSSClientAccess is denied reading the source directory
+LDISMA warning that only says warn
+ViewerExit code = 0

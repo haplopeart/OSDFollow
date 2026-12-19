@@ -1,0 +1,68 @@
+name: Fuzz the readers
+
+# Coverage-guided search over the parts of this program that open files somebody else wrote: the log
+# parser, the byte decoder and the settings file (issue 8). Sixty seconds a target finds the crashers
+# a hand-written corpus hides - the first run of these four targets found a panic on a `time`
+# attribute holding a non-ASCII character, which every test up to it had never produced.
+#
+# Scheduled rather than run on every push, deliberately: it needs a nightly toolchain, and a nightly
+# that breaks for reasons of its own should not turn a stable pull request red. The same entry points
+# are checked on every push by the quickcheck properties in the crate (`cargo test`), which shrink a
+# failure to the input that caused it; this workflow is the part that looks for inputs nobody thought
+# of, and a daily hour of it costs nothing when nothing is landing.
+#
+# Locally:
+#
+#     mkdir -p fuzz/corpus/parse_log
+#     cargo +nightly fuzz run parse_log fuzz/corpus/parse_log fuzz/seeds -- -max_total_time=60
+#
+# The corpus directory has to exist. A finding lands in `fuzz/artifacts`; the file that reproduces it
+# becomes a test in the module it crashed, which is where the first one went.
+
+on:
+  schedule:
+    # 06:17 UTC daily. Not on the hour: every scheduled workflow in the world runs on the hour.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Fuzzing time per target, in seconds'
+        required: false
+        default: '60'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      # One target blowing up is not a reason to stop the other three: they look at different code.
+      fail-fast: false
+      matrix:
+        target: [parse_log, push_lines, decode_polls, settings_file]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --locked
+      - run: mkdir -p "fuzz/corpus/${{ matrix.target }}"
+      - name: Fuzz ${{ matrix.target }}
+        working-directory: fuzz
+        # Seeds go in as a second directory, never as the corpus: libFuzzer writes the inputs it finds
+        # interesting into the first one, and seeds are committed files.
+        run: |
+          cargo +nightly fuzz run "${{ matrix.target }}" \
+            "corpus/${{ matrix.target }}" seeds \
+            -- -max_total_time=${{ inputs.seconds || '60' }}
+      - name: Upload what it found
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: fuzz/artifacts/**

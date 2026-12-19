@@ -74,7 +74,10 @@ jobs:
           $version = (Get-Content Cargo.toml -Raw | Select-String -Pattern 'version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
           $out = "dist"
           New-Item -ItemType Directory -Force $out | Out-Null
-          $staging = "$out\stage-${{ matrix.arch }}"
+          # Staged outside `dist`, because everything under `dist` is uploaded: staging it in here put
+          # a loose `OSDFollow.exe` and `LICENSE` in the artefact next to the zip that already holds
+          # them, and a draft release would have carried both.
+          $staging = "$env:RUNNER_TEMP\stage-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force $staging | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/OSDFollow.exe" $staging
           Copy-Item LICENSE $staging
@@ -102,8 +105,10 @@ jobs:
             "-dicn=assets/OSDFollow.ico" `
             installer/product.wxs -o $obj
           # light runs the ICE validation rules; a clean exit is the installer's test suite, and
-          # what caught the shortcut and folder-removal mistakes during authoring.
+          # what caught the shortcut and folder-removal mistakes during authoring. The .wixpdb it
+          # writes beside the output is a build debugging file, not an asset: out of `dist`.
           & "$wix\light.exe" -nologo -ext WixUIExtension $obj `
+            "-pdbout=$env:RUNNER_TEMP\OSDFollow-${{ matrix.arch }}.wixpdb" `
             -o "dist/OSDFollow-$version-windows-${{ matrix.arch }}.msi"
       - uses: actions/upload-artifact@v4
         with:
@@ -123,10 +128,16 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          # `cut`, not sed: `sed -n 's/^version = "\([^"]*\)"/\1/p'` prints the whole line with the
+          # substitution in it, so the comment after the version number ended up inside an asset name
+          # - which is how this file produced `OSDFollow-1.0.1  # z bumps with every published
+          # build; x or y only on request-macos-aarch64.zip` on its first run.
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          test -n "$version" || { echo "no version in Cargo.toml"; exit 1; }
           mkdir -p dist
           cp target/release/OSDFollow dist/
           zip -j "dist/OSDFollow-$version-macos-aarch64.zip" dist/OSDFollow LICENSE
+          rm dist/OSDFollow
       - uses: actions/upload-artifact@v4
         with:
           name: macos-aarch64

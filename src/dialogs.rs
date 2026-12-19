@@ -350,6 +350,16 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     env!("CARGO_PKG_VERSION"),
                     crate::EDITION
                 ));
+                // Which build this is, for the day a report needs it: same version, different
+                // commit or different platform is a different answer.
+                ui.label(
+                    RichText::new(format!(
+                        "built {} for {}",
+                        env!("OSDFOLLOW_SHA"),
+                        env!("OSDFOLLOW_TARGET")
+                    ))
+                    .weak(),
+                );
                 ui.label(
                     "A free, open-source viewer for <![LOG[ … ]LOG]!> and legacy $$ trace \
                      logs, rebuilt from the behaviour of the original trace log tool.",

@@ -29,6 +29,20 @@ pub const NAME: &str = "OSDFollow";
 /// The name this build carries in the About dialog and `--version`. A label, not a feature flag.
 pub const EDITION: &str = "Angry Young Man";
 
+/// What `--version` prints. The version number alone cannot tell two builds of the same release
+/// apart, and the same number ships as several binaries, so the line names the commit it was
+/// built from and the target it was built for. Without git around - a source tarball, a package -
+/// the commit says `unknown`, which is honest rather than a guess.
+pub fn version_text() -> String {
+    format!(
+        "{NAME} {} ({} edition), built {} for {}",
+        env!("CARGO_PKG_VERSION"),
+        EDITION,
+        env!("OSDFOLLOW_SHA"),
+        env!("OSDFOLLOW_TARGET"),
+    )
+}
+
 /// One row of the log list: a single line of Courier, like the original.
 pub const ROW_H: f32 = 19.0;
 
@@ -823,7 +837,10 @@ fn main() -> eframe::Result {
     let mut check_out: Option<PathBuf> = None;
     let mut shots: Vec<(String, PathBuf)> = Vec::new();
     while let Some(arg) = args.next() {
-        if arg == "--screenshot" {
+        if arg == "--version" || arg == "-V" {
+            println!("{}", version_text());
+            std::process::exit(0);
+        } else if arg == "--screenshot" {
             shot_path = args.next().map(PathBuf::from);
         } else if arg == "--mechanics-check" {
             check_out = args.next().map(PathBuf::from);
@@ -992,7 +1009,7 @@ fn sample_log() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::decode;
+    use super::{EDITION, NAME, decode, version_text};
 
     #[test]
     fn a_unicode_log_cut_anywhere_still_decodes_and_still_parses() {
@@ -1011,6 +1028,17 @@ mod tests {
         // The same body arriving mid-follow, with no BOM in front of it, is read as bytes: what
         // it comes out saying does not matter, that it does not panic does.
         let _ = decode(&bytes[2..], false);
+    }
+
+    #[test]
+    fn the_version_line_names_the_build_not_just_the_release() {
+        // One version number ships as several binaries, so the line has to say which one this is.
+        let text = version_text();
+        assert!(text.contains(NAME), "{text}");
+        assert!(text.contains(env!("CARGO_PKG_VERSION")), "{text}");
+        assert!(text.contains(EDITION), "{text}");
+        assert!(text.contains(env!("OSDFOLLOW_SHA")), "{text}");
+        assert!(text.contains(env!("OSDFOLLOW_TARGET")), "{text}");
     }
 
     #[test]

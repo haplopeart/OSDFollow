@@ -36,7 +36,8 @@ cargo run --release -- --mechanics-check sheet.json
 
 `--mechanics-check` measures the running rules against `mechanics.json` and writes the values that
 only a person looking at a window can settle; [shots/click-through.md](shots/click-through.md) is such a sheet.
-Other flags: `--theme dark|light|system`, `--screenshot out.png`, `--dialog <name>`, `--pixels`.
+Other flags: `--version` (or `-V`, which prints the version, the edition, the commit and the target it
+was built for), `--theme dark|light|system`, `--screenshot out.png`, `--dialog <name>`, `--pixels`.
 
 ## Making a log to test on
 

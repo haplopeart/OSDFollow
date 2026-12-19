@@ -379,9 +379,13 @@ never confused.
 
 The original's About box is a fixed resource string. This one prints the version from
 `CARGO_PKG_VERSION` instead of a number typed into the interface, so the version a person reads is the
-version of the binary they are running, and it carries two links: this project's repository, and the
-person's own sponsorship pages. Neither buys a feature, a priority or a telemetry hook; the README says
-the same thing in the same words.
+version of the binary they are running, and underneath it the commit and the target triple, so a report
+can say which of the several binaries sharing one version number someone is holding. `--version` prints
+the same line. Without git around - a source tarball, a package - the commit reads `unknown` rather than
+being guessed.
+
+The box also carries two links: this project's repository, and the person's own sponsorship pages.
+Neither buys a feature, a priority or a telemetry hook; the README says the same thing in the same words.
 
 ### Error Lookup number base (decided 2026-12-19)
 

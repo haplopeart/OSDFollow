@@ -66,6 +66,18 @@ substitution happen on the plain and legacy lines too (the narrow paths at `LAB_
 log line is never 8192 characters and the substitution is cosmetic, so this stays a stated
 omission, not a silent gap.
 
+The reader reads a block at a time (`0x10000`), and so does following a file that someone is still
+writing. A block boundary can fall between the two bytes of one UTF-16 character, between the two
+halves of a character written as a surrogate pair (an emoji), or in the middle of a UTF-8 sequence.
+Consuming those bytes anyway is what a naive block read does, and it does not merely lose a
+character: the read position moves ahead of the characters, so every later block of a UTF-16 log is
+one byte out of step and says `?` for the rest of the file. The rebuild holds the unfinished bytes
+back and puts them in front of the next block, which is the same thing it already does for a line
+that has not finished arriving. No citation is offered for what the original does here: the behaviour
+only shows on a live file, and a binary in a folder cannot be asked. What is cited above - the BOM
+decided once, kept per file - is the part the rebuild is bound by, and it is why the later blocks
+have to be *told* the encoding rather than sniffed again: only a file's opening bytes carry a mark.
+
 `sub_140002ea4` is the dispatcher, keyed on the format number the reader chose: format `2` goes to
 `sub_1400028ec`, format `0` to `sub_1400022bc`, anything else stores the line verbatim (cut to
 `0x2000` characters) and colours it by keyword only. A plain entry is allocated with **no

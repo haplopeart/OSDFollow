@@ -55,11 +55,16 @@ pub fn version_numbers(text: &str) -> Option<(u64, u64, u64)> {
     ))
 }
 
+/// The page a notice may open: this repository's releases, and nothing else. The notice is a link
+/// the program vouches for, so an answer pointing anywhere else gets no notice at all rather than
+/// a confident suggestion to visit somewhere else.
+const OUR_RELEASES: &str = "https://github.com/haplopeart/OSDFollow/releases";
+
 /// The tag worth mentioning, if the latest release is ahead of this build.
 pub fn ahead(latest_tag: &str, url: &str, running: &str) -> Option<Available> {
     let latest = version_numbers(latest_tag)?;
     let here = version_numbers(running)?;
-    (latest > here).then(|| Available {
+    (latest > here && url.starts_with(OUR_RELEASES)).then(|| Available {
         version: latest_tag.trim_start_matches(['v', 'V']).to_owned(),
         url: url.to_owned(),
     })
@@ -248,17 +253,22 @@ mod tests {
     #[test]
     fn the_notice_only_fires_when_the_release_is_ahead() {
         let here = "1.0.1";
+        let page =
+            |tag: &str| format!("https://github.com/haplopeart/OSDFollow/releases/tag/{tag}");
         assert_eq!(
-            ahead("v1.0.2", "https://example/1.0.2", here),
+            ahead("v1.0.2", &page("v1.0.2"), here),
             Some(super::Available {
                 version: "1.0.2".into(),
-                url: "https://example/1.0.2".into()
+                url: page("v1.0.2")
             })
         );
-        assert_eq!(ahead("v1.0.1", "https://example/1.0.1", here), None);
-        assert_eq!(ahead("v1.0.0", "https://example/1.0.0", here), None);
+        assert_eq!(ahead("v1.0.1", &page("v1.0.1"), here), None);
+        assert_eq!(ahead("v1.0.0", &page("v1.0.0"), here), None);
         // An answer that is not a version gets no opinion at all.
-        assert_eq!(ahead("latest", "https://example", here), None);
+        assert_eq!(ahead("latest", &page("latest"), here), None);
+        // And a page that is not this repository's does not become a link the program vouches for,
+        // however new the version it names is.
+        assert_eq!(ahead("v9.9.9", "https://example.com/releases", here), None);
     }
 
     #[test]

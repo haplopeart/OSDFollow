@@ -187,7 +187,12 @@ impl Settings {
     /// hand, cut short by a full disk or left half-written by a power cut must not stop the
     /// window opening, so a failure here means the caller's defaults rather than an error.
     pub fn from_bytes(bytes: &[u8]) -> Option<Settings> {
-        serde_json::from_slice(bytes).ok()
+        let mut settings: Settings = serde_json::from_slice(bytes).ok()?;
+        // A list shorter than the columns is legal JSON - a file from an older build, a hand edit -
+        // and Preferences reads one entry per column name, so an empty list would panic there.
+        // Normalising where the file is read is one line instead of a guard in every reader.
+        settings.column_state.resize(COLUMNS.len(), true);
+        Some(settings)
     }
 
     /// Reads this program's settings, falling back to the folder it used before it was
@@ -205,8 +210,17 @@ impl Settings {
         if std::fs::create_dir_all(&dir).is_err() {
             return;
         }
-        if let Ok(json) = serde_json::to_vec_pretty(self) {
-            let _ = std::fs::write(dir.join("settings.json"), json);
+        let path = dir.join("settings.json");
+        let Ok(json) = serde_json::to_vec_pretty(self) else {
+            return;
+        };
+        // Written beside the file and renamed over it, because writing in place truncates first:
+        // a full disk or a window closed mid-write would leave half a file, and half a file reads
+        // as no settings at all, so the person's highlights and filters would be gone with nothing
+        // saying why. A rename within one folder is all of one file or none of it.
+        let temp = path.with_extension("json.new");
+        if std::fs::write(&temp, json).is_ok() {
+            let _ = std::fs::rename(&temp, &path);
         }
     }
 
@@ -607,5 +621,23 @@ mod tests {
         // And a real key keeps its value, so the fallback above is not simply reading nothing.
         let read = Settings::from_bytes(r#"{"update_interval_ms": 250}"#.as_bytes()).unwrap();
         assert_eq!(read.update_interval_ms, 250);
+    }
+
+    #[test]
+    fn a_short_column_list_is_completed_rather_than_left_to_panic() {
+        // `{}` and a truncated list both parse, so the list arrives at whatever length the file
+        // had. Preferences reads one entry per column name, so a short list used to close the
+        // program when the dialog was opened - from a file written by an older build, or one edit
+        // too many in a text editor.
+        for json in [r#"{"column_state": []}"#, r#"{"column_state": [true]}"#] {
+            let settings = Settings::from_bytes(json.as_bytes()).unwrap();
+            assert_eq!(settings.column_state.len(), COLUMNS.len(), "{json}");
+            assert!(settings.column_state[COLUMNS.len() - 1], "{json}");
+        }
+        // The list a person chose is kept as they chose it.
+        let settings =
+            Settings::from_bytes(r#"{"column_state": [true, false, true, false]}"#.as_bytes())
+                .unwrap();
+        assert_eq!(settings.column_state, vec![true, false, true, false]);
     }
 }

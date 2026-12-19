@@ -14,6 +14,10 @@ mod parser;
 mod settings;
 mod testlog;
 mod ui;
+/// The release check. Off Windows nothing asks GitHub, so the helpers that only the Windows path
+/// calls are read here by tests and by nobody else - the warning is about a build with no network
+/// path at all, not about code that is going stale.
+#[cfg_attr(not(windows), allow(dead_code))]
 mod update;
 
 use std::io::{Read, Seek, SeekFrom};
@@ -48,12 +52,28 @@ pub fn version_text() -> String {
 /// One row of the log list: a single line of Courier, like the original.
 pub const ROW_H: f32 = 19.0;
 
+/// How a file's bytes are turned into text, decided once from its byte order mark.
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Encoding {
+    /// Nothing read yet, or not enough of a byte order mark to go on.
+    #[default]
+    Unknown,
+    Utf16Le,
+    Utf8,
+}
+
 pub struct Source {
     path: PathBuf,
-    /// Bytes already turned into entries.
+    /// Bytes read from the file, whether or not they could be decoded yet.
     offset: u64,
     /// Text after the last newline, waiting for the rest of the line.
     partial: String,
+    /// Bytes that cannot be decoded on their own - half a UTF-16 unit, or the start of a UTF-8
+    /// sequence the poll cut in two - waiting at the front of the next read.
+    carry: Vec<u8>,
+    /// What the file's byte order mark said, as soon as enough of it has arrived to say: only the
+    /// first block of a file carries one, and every later block has to be told the answer.
+    encoding: Encoding,
     accumulator: LineAccumulator,
     lines: usize,
     modified: Option<SystemTime>,
@@ -67,6 +87,8 @@ impl Default for Source {
             path: PathBuf::new(),
             offset: 0,
             partial: String::new(),
+            carry: Vec::new(),
+            encoding: Encoding::Unknown,
             accumulator: LineAccumulator::new(),
             lines: 0,
             modified: None,
@@ -191,7 +213,14 @@ impl TraceApp {
         let find_what = settings.find_text.first().cloned().unwrap_or_default();
         let draft = settings.clone();
         let color_edit = settings.highlight_color.clone();
-        let update_rx = start_update_check(&settings);
+        // A run that exists to take a picture should not touch the network, and should not stamp
+        // the last-check time into the settings file either: two runs of the same command are
+        // supposed to say the same thing about the same log.
+        let update_rx = if shot_path.is_some() {
+            None
+        } else {
+            start_update_check(&settings)
+        };
         Self {
             docs: vec![Doc::default()],
             active: 0,
@@ -641,9 +670,10 @@ fn read_more(source: &mut Source) -> std::io::Result<usize> {
     if meta.len() < source.offset {
         source.offset = 0;
         source.partial.clear();
+        source.carry.clear();
+        source.encoding = Encoding::Unknown;
         source.accumulator = LineAccumulator::new();
     }
-    let first = source.offset == 0;
     if meta.len() == source.offset {
         source.modified = meta.modified().ok();
         // A file that stops growing with an unterminated entry still shows what it has.
@@ -660,7 +690,15 @@ fn read_more(source: &mut Source) -> std::io::Result<usize> {
     source.offset += bytes.len() as u64;
     source.modified = meta.modified().ok();
 
-    let mut text = decode(&bytes, first);
+    // Whatever the last poll could not decode goes in front of what was added since; together they
+    // are a whole number of characters again. The bytes left over at the end are held back rather
+    // than consumed - taking them anyway is what put every later read out of step.
+    // shortcut: a file that ends in the middle of a character loses that character, as a lossy
+    // read would; upgrade if a real log shows it mattering.
+    let mut buf = std::mem::take(&mut source.carry);
+    buf.extend_from_slice(&bytes);
+    let (mut text, tail) = decode(&buf, &mut source.encoding);
+    source.carry = tail;
     if !source.partial.is_empty() {
         text.insert_str(0, &std::mem::take(&mut source.partial));
     }
@@ -680,19 +718,64 @@ fn read_more(source: &mut Source) -> std::io::Result<usize> {
     Ok(added)
 }
 
-/// The original reads ANSI and Unicode logs; lossy UTF-8 plus UTF-16LE covers both.
-fn decode(bytes: &[u8], at_start: bool) -> String {
-    if at_start && bytes.starts_with(&[0xFF, 0xFE]) {
-        let units: Vec<u16> = bytes[2..]
-            .chunks(2)
-            .filter_map(|c| c.try_into().ok().map(u16::from_le_bytes))
-            .collect();
-        return String::from_utf16_lossy(&units);
+/// The original reads ANSI and Unicode logs; lossy UTF-8 plus UTF-16LE covers both. Alongside the
+/// text it returns the bytes at the end that are only part of a character, for the reader to put
+/// in front of the next block: following a live file means a read can land between the two halves
+/// of a UTF-16 unit or in the middle of a UTF-8 sequence, and decoding those halves anyway turns
+/// everything after that point into `?`.
+fn decode(bytes: &[u8], encoding: &mut Encoding) -> (String, Vec<u8>) {
+    if *encoding == Encoding::Unknown {
+        // The byte order mark is the only thing that says which of the two this is, and a read can
+        // catch part of it; part of a mark waits for the rest instead of guessing.
+        if bytes.starts_with(&[0xFF, 0xFE]) {
+            *encoding = Encoding::Utf16Le;
+            return decode_utf16(&bytes[2..]);
+        }
+        if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            *encoding = Encoding::Utf8;
+            return decode_utf8(&bytes[3..]);
+        }
+        if [0xFF].as_slice().starts_with(bytes) || [0xEF, 0xBB].starts_with(bytes) {
+            return (String::new(), bytes.to_vec());
+        }
+        *encoding = Encoding::Utf8;
     }
-    if at_start && bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8_lossy(&bytes[3..]).into_owned();
+    match *encoding {
+        Encoding::Utf16Le => decode_utf16(bytes),
+        _ => decode_utf8(bytes),
     }
-    String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// UTF-16LE. A trailing odd byte is half a unit, and a trailing high surrogate is half a
+/// character: an emoji is written as two units, so a read landing between them decodes as two `?`
+/// unless the first half waits for the second. Holding only the odd byte was not enough - the
+/// property test over a log containing an emoji is what showed it.
+fn decode_utf16(bytes: &[u8]) -> (String, Vec<u8>) {
+    let whole = bytes.len() - bytes.len() % 2;
+    let high_surrogate = whole >= 2
+        && (0xD800..=0xDBFF).contains(&u16::from_le_bytes([bytes[whole - 2], bytes[whole - 1]]));
+    let keep = if high_surrogate { whole - 2 } else { whole };
+    let units: Vec<u16> = bytes[..keep]
+        .chunks(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    (String::from_utf16_lossy(&units), bytes[keep..].to_vec())
+}
+
+/// UTF-8: `valid_up_to` is everything complete and legal. The rest is either the start of a
+/// character still on its way (no `error_len`), which is held back, or bytes that will never be
+/// legal, which stay replaced the way a lossy read replaces them.
+fn decode_utf8(bytes: &[u8]) -> (String, Vec<u8>) {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => (text.to_owned(), Vec::new()),
+        Err(e) if e.error_len().is_some() => {
+            (String::from_utf8_lossy(bytes).into_owned(), Vec::new())
+        }
+        Err(e) => (
+            String::from_utf8_lossy(&bytes[..e.valid_up_to()]).into_owned(),
+            bytes[e.valid_up_to()..].to_vec(),
+        ),
+    }
 }
 
 fn html_escape(s: &str) -> String {
@@ -858,16 +941,14 @@ fn system_theme(ctx: &egui::Context) -> Option<egui::Theme> {
     })
 }
 
-/// A flag that names a file, or a complaint at the command line. `--mechanics-check` with nothing
-/// after it used to fall through and open a window the person had just said they did not want.
-fn file_wanted(arg: &str, hint: &str, value: Option<String>) -> PathBuf {
-    match value {
-        Some(value) => PathBuf::from(value),
-        None => {
-            eprintln!("{arg} {hint}");
-            std::process::exit(2);
-        }
-    }
+/// A flag that needs something after it, or a complaint at the command line. One rule for every
+/// such flag: `--mechanics-check` with nothing after it used to fall through and open a window the
+/// person had just said they did not want, and `--lines nonsense` used to mean 60.
+fn wanted<T>(arg: &str, hint: &str, value: Option<T>) -> T {
+    value.unwrap_or_else(|| {
+        eprintln!("{arg} {hint}");
+        std::process::exit(2);
+    })
 }
 
 fn main() -> eframe::Result {
@@ -895,16 +976,16 @@ fn main() -> eframe::Result {
             println!("{}", version_text());
             std::process::exit(0);
         } else if arg == "--screenshot" {
-            shot_path = Some(file_wanted(
+            shot_path = Some(wanted(
                 "--screenshot",
                 "wants a file to write, e.g. --screenshot out.png",
-                args.next(),
+                args.next().map(PathBuf::from),
             ));
         } else if arg == "--mechanics-check" {
-            check_out = Some(file_wanted(
+            check_out = Some(wanted(
                 "--mechanics-check",
                 "wants a report path, e.g. --mechanics-check report.json",
-                args.next(),
+                args.next().map(PathBuf::from),
             ));
         } else if arg == "--pixels" {
             if let Some(value) = args.next() {
@@ -924,21 +1005,23 @@ fn main() -> eframe::Result {
                 _ => None,
             };
         } else if arg == "--make-test-log" {
-            test_log = Some(file_wanted(
+            test_log = Some(wanted(
                 "--make-test-log",
                 "wants a file to write, e.g. --make-test-log sample.log",
-                args.next(),
+                args.next().map(PathBuf::from),
             ));
         } else if arg == "--format" {
-            match args.next().and_then(|v| testlog::Kind::parse(&v)) {
-                Some(kind) => test_kind = kind,
-                None => {
-                    eprintln!("--format wants markup, legacy, plain or mixed");
-                    std::process::exit(2);
-                }
-            }
+            test_kind = wanted(
+                "--format",
+                "wants markup, legacy, plain or mixed",
+                args.next().and_then(|v| testlog::Kind::parse(&v)),
+            );
         } else if arg == "--lines" {
-            test_lines = args.next().and_then(|v| v.parse().ok()).unwrap_or(60);
+            test_lines = wanted(
+                "--lines",
+                "wants a number of lines, e.g. --lines 500",
+                args.next().and_then(|v| v.parse().ok()),
+            );
         } else if arg == "--utf16" {
             test_utf16 = true;
         } else if arg == "--tab" {
@@ -1075,25 +1158,135 @@ fn sample_log() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{EDITION, NAME, decode, version_text};
+    use super::{EDITION, Encoding, NAME, PathBuf, Source, decode, read_more, version_text};
+
+    /// Decodes a finished file in one block, the way opening it does.
+    fn one_block(bytes: &[u8]) -> String {
+        let mut encoding = Encoding::Unknown;
+        let (text, carry) = decode(bytes, &mut encoding);
+        assert!(
+            carry.is_empty(),
+            "a finished file left {} bytes over",
+            carry.len()
+        );
+        text
+    }
+
+    /// The same bytes as two reads with the reader's held-back bytes between them, which is what
+    /// following a growing file looks like from inside the decoder.
+    fn two_blocks(bytes: &[u8], cut: usize) -> String {
+        let mut encoding = Encoding::Unknown;
+        let (mut text, mut carry) = decode(&bytes[..cut], &mut encoding);
+        carry.extend_from_slice(&bytes[cut..]);
+        let (rest, _) = decode(&carry, &mut encoding);
+        text.push_str(&rest);
+        text
+    }
 
     #[test]
-    fn a_unicode_log_cut_anywhere_still_decodes_and_still_parses() {
-        // The follow reader reads blocks, so a UTF-16 log arrives with its last character split
-        // in half as often as not. The BOM is only a BOM at the start of the file.
-        let source = "line one\n<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" \
-                      type=\"1\" thread=\"2\">\nune ligne avec é \u{1F600}\n";
-        let mut bytes = vec![0xFF, 0xFE];
-        for unit in source.encode_utf16() {
-            bytes.extend_from_slice(&unit.to_le_bytes());
+    fn a_log_cut_between_the_two_bytes_of_a_character_still_says_the_same_thing() {
+        // Following a live file reads whatever was appended since the last poll, so a read lands
+        // between the halves of a character as often as not. Consuming those halves used to move
+        // the read position a byte ahead of the characters, which turned everything after it in a
+        // UTF-16 log into `?`. The three shapes ConfigMgr logs come in all get split at every
+        // byte they can be split at.
+        let text = "line one\n<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" \
+                    type=\"1\" thread=\"2\">\nune ligne avec é \u{1F600}\n";
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(text.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        let utf8_marked = format!("\u{feff}{text}").into_bytes();
+        for (name, bytes) in [
+            ("utf-16le", utf16.as_slice()),
+            ("utf-8 with a mark", utf8_marked.as_slice()),
+            ("utf-8", text.as_bytes()),
+        ] {
+            let whole = one_block(bytes);
+            for cut in 0..=bytes.len() {
+                let read = two_blocks(bytes, cut);
+                assert_eq!(read, whole, "{name} split at byte {cut}");
+                let _ = crate::parser::parse_all(&read);
+            }
         }
-        for cut in 0..=bytes.len() {
-            let text = decode(&bytes[..cut], true);
-            let _ = crate::parser::parse_all(&text);
+    }
+
+    #[test]
+    fn a_character_still_being_written_waits_for_the_rest_of_it() {
+        // The two halves of the same decision, spelled out: a block that ends in half a character
+        // says nothing about it and hands the half back, and the next block finishes it.
+        let mut encoding = Encoding::Unknown;
+        let (text, mut carry) = decode(&[0xFF, 0xFE, 0xAC], &mut encoding);
+        assert_eq!(text, "");
+        assert_eq!(carry, vec![0xAC]);
+        carry.push(0x20);
+        assert_eq!(decode(&carry, &mut encoding).0, "\u{20AC}");
+
+        let mut encoding = Encoding::Unknown;
+        let (text, mut carry) = decode(b"caf\xC3", &mut encoding);
+        assert_eq!(text, "caf");
+        assert_eq!(carry, vec![0xC3]);
+        carry.push(0xA9);
+        assert_eq!(decode(&carry, &mut encoding).0, "é");
+    }
+
+    /// A uniquely named temporary log, because tests run in parallel and must not read each
+    /// other's file.
+    fn temp_log(bytes: &[u8]) -> PathBuf {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("osdfollow-follow-{}-{n}.log", std::process::id()));
+        std::fs::write(&path, bytes).expect("temp dir writable");
+        path
+    }
+
+    fn texts(entries: &[crate::parser::Entry]) -> Vec<String> {
+        entries.iter().map(|e| e.text.clone()).collect()
+    }
+
+    /// Reading a finished file, the way double-clicking it does.
+    fn read_whole(bytes: &[u8]) -> Vec<String> {
+        let path = temp_log(bytes);
+        let mut source = Source::load(path.clone()).expect("file opens");
+        let _ = read_more(&mut source);
+        let shown = texts(&source.fresh);
+        let _ = std::fs::remove_file(&path);
+        shown
+    }
+
+    /// The same bytes arriving as a file someone is still writing: a block at a time, with the
+    /// reader polling in between. This is where the read position and the held-back bytes either
+    /// agree or quietly stop agreeing, which is how the UTF-16 bug survived unit tests.
+    fn read_in_blocks(bytes: &[u8], step: usize) -> Vec<String> {
+        let path = temp_log(&[]);
+        let mut source = Source::load(path.clone()).expect("empty file opens");
+        let mut written = 0;
+        while written < bytes.len() {
+            written = (written + step).min(bytes.len());
+            std::fs::write(&path, &bytes[..written]).expect("file grows");
+            let _ = read_more(&mut source);
         }
-        // The same body arriving mid-follow, with no BOM in front of it, is read as bytes: what
-        // it comes out saying does not matter, that it does not panic does.
-        let _ = decode(&bytes[2..], false);
+        let shown = texts(&source.fresh);
+        let _ = std::fs::remove_file(&path);
+        shown
+    }
+
+    #[test]
+    fn following_a_growing_log_says_the_same_as_opening_it_once_finished() {
+        let text = "line one\n<![LOG[copying]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" \
+                    type=\"1\" thread=\"2\">\nune ligne avec é \u{1F600}\n";
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(text.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        for (name, bytes) in [("utf-16le", utf16.as_slice()), ("utf-8", text.as_bytes())] {
+            let expected = read_whole(bytes);
+            assert!(expected.len() > 1, "the sample should yield rows");
+            for step in [1, 3, 5, 4096] {
+                assert_eq!(
+                    read_in_blocks(bytes, step),
+                    expected,
+                    "{name} arriving in {step}-byte blocks"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1112,7 +1305,10 @@ mod tests {
         let bytes = [
             0xEF, 0xBB, 0xBF, b'h', b'e', b'l', b'l', b'o', 0xEF, 0xBB, 0xBF, b'!',
         ];
-        assert_eq!(decode(&bytes, true), "hello\u{feff}!");
-        assert!(decode(&bytes, false).starts_with('\u{feff}'));
+        assert_eq!(one_block(&bytes), "hello\u{feff}!");
+        // A body read after the first block has no mark to remove: the mark belongs to the file's
+        // opening bytes, and a later one is content.
+        let mut encoding = Encoding::Utf8;
+        assert!(decode(&bytes, &mut encoding).0.starts_with('\u{feff}'));
     }
 }

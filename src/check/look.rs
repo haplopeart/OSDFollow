@@ -120,7 +120,7 @@ pub fn documented(r: &mut Report) {
     let kept = cut.text.chars().count() == 8192 && cut.text.ends_with("...");
     // The original also turned unprintable bytes into `.` on ANSI logs. This build decodes as
     // UTF-8, where that substitution would eat real accented letters.
-    let accented = crate::decode("café\u{1} file".as_bytes(), false);
+    let accented = crate::decode("café\u{1} file".as_bytes(), &mut crate::Encoding::Utf8).0;
     r.gap(
         "line truncation and unprintable bytes",
         json!(format!("lines are cut at {} characters; unprintable bytes are kept", cut.text.chars().count())),

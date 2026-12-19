@@ -59,6 +59,30 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 * A doc comment about the Courier New font, stranded above the window-icon function by the commit that
   added the icon, is back on the function it describes.
 * Clippy warnings down from 28 to zero, so CI can deny them.
+* Following a Unicode log no longer turns to `?` part-way through. A poll that landed between the two
+  bytes of one UTF-16 character, between the two halves of an emoji, or in the middle of a UTF-8 sequence
+  used to decode those halves anyway and move the read position past them, which put every later block a
+  byte out of step and garbled the rest of the file. The unfinished bytes are now held back and put in
+  front of the next read, the way a line that has not finished arriving already was.
+* Preferences no longer closes the program when `settings.json` holds a column list shorter than the
+  columns - legal JSON, from an older build or a hand edit. The list is completed where the file is read,
+  so no reader has to guard itself.
+* Saving settings cannot lose them. `settings.json` is written beside itself and renamed over the old
+  file, so a full disk or a window closed mid-write leaves either the old settings or the new ones rather
+  than a truncated file that reads as no settings at all.
+* A release notice only opens a page under this repository's releases. The link comes from the network,
+  and a link the program vouches for has to be a link the program recognises.
+* `--mechanics-check`, `--make-test-log` and `--screenshot` with nothing after them say what they want and
+  exit 2 instead of opening a window; `--lines` with something that is not a number does the same instead
+  of quietly meaning 60. A run that takes a screenshot no longer asks GitHub or stamps the settings file.
+* Building for Linux and macOS is warning-free: the release-check helpers that only the Windows path calls
+  are no longer reported as dead code on a platform that has no network path to call them.
+
+### Documented
+
+* `MECHANICS.md` section 1 says why a block read has to hold unfinished characters back, and why a later
+  block has to be *told* the file's encoding rather than sniffed again: only a file's opening bytes carry
+  a byte order mark.
 
 ## 0.1.0 - 2026-12-18
 

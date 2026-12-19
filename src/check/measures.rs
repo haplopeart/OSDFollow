@@ -338,9 +338,16 @@ fn decode_text(text: &str, mark: &[u8], at_start: bool) -> String {
     decode_owned(&bytes, at_start)
 }
 
-/// The same decoder the file reader uses.
+/// The same decoder the file reader uses. The reader decides the encoding once from the first
+/// block, so `at_start` says which case is being measured: a file's opening bytes, or a body
+/// that has already had its mark read off.
 fn decode_owned(bytes: &[u8], at_start: bool) -> String {
-    crate::decode(bytes, at_start)
+    let mut encoding = if at_start {
+        crate::Encoding::Unknown
+    } else {
+        crate::Encoding::Utf8
+    };
+    crate::decode(bytes, &mut encoding).0
 }
 
 pub fn severity(r: &mut Report) {

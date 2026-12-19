@@ -1,5 +1,10 @@
 /target
 
+# What `packaging/` writes. CI uploads it as an artefact; a locally built package is not a source file,
+# and a real one is never committed here (issue 10: no binaries, nothing that came out of a customer's
+# deployment).
+/dist
+
 # `--mechanics-check` writes these two; the published worksheet is shots/click-through.md, and the
 # report is a measurement of one build on one machine, so neither belongs in a commit.
 /mechanics-report.json

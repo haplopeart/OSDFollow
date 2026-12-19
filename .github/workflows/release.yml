@@ -7,10 +7,17 @@ name: Release build
 # ARM64 or whether WiX is installed, without making anything public.
 #
 # Asset names are `OSDFollow-<version>-<os>-<arch>.<ext>`, fixed here because the release notice
-# (issue 4) has to pick the right file out of the list without guessing. `SHA256SUMS` is written next
+# (issue 4) has to pick the right file out of the list without guessing. Each platform gets the shape
+# its users expect: Windows a `.zip` to run from a share and a `.msi` to deploy, Linux a `.deb` and a
+# `.tar.gz`, macOS a `.zip` holding the `.app` and a `.dmg` to drag from. `SHA256SUMS` is written next
 # to them, and is unsigned until signing is settled in issue 2: a checksum from the same download as
 # the download proves nothing on its own, which is why this file says so rather than implying a
 # guarantee.
+#
+# FreeBSD is not here. `cargo build` for `x86_64-unknown-freebsd` is type-checked in CI and the
+# portability table records that, but there is no FreeBSD runner to produce or test a `.txz` on, and a
+# package nobody has installed is a promise rather than a deliverable. A person with a FreeBSD box who
+# wants one: build with `cargo build --release` and the `pkg` recipe would be a welcome pull request.
 
 on:
   workflow_dispatch:
@@ -107,44 +114,86 @@ jobs:
           # light runs the ICE validation rules; a clean exit is the installer's test suite, and
           # what caught the shortcut and folder-removal mistakes during authoring. The .wixpdb it
           # writes beside the output is a build debugging file, not an asset: out of `dist`.
+          #
+          # `-pdbout <file>`, with a space, not `-pdbout=<file>`: light reports an option it does not
+          # recognise as warning LGHT1098 and then exits **0**, so the equals form - which candle
+          # accepts for its own `-d` - produced a green job that wrote the debug database into `dist`,
+          # uploaded it as an asset and listed it in SHA256SUMS. Checked for below rather than trusted,
+          # because a warning that does not fail a build is a warning a later run will lose in the log.
           & "$wix\light.exe" -nologo -ext WixUIExtension $obj `
-            "-pdbout=$env:RUNNER_TEMP\OSDFollow-${{ matrix.arch }}.wixpdb" `
+            -pdbout "$env:RUNNER_TEMP\OSDFollow-${{ matrix.arch }}.wixpdb" `
             -o "dist/OSDFollow-$version-windows-${{ matrix.arch }}.msi"
+          $stray = @(Get-ChildItem dist -File | Where-Object { $_.Name -notlike "OSDFollow-$version-windows-${{ matrix.arch }}.msi" -and $_.Name -notlike "OSDFollow-$version-windows-${{ matrix.arch }}.zip" })
+          if ($stray.Count -gt 0) {
+            throw "dist holds files that are not release assets: $($stray.Name -join ', ')"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
           path: dist/*
 
-  # Apple Silicon. Built because the brief names it, packaged as a bare zip rather than a `.app`
-  # bundle: an unsigned, un-notarised bundle that Gatekeeper refuses on first launch is not a
-  # deliverable, and the signing account that would make it one is issue 2.
+  # Linux. Built on the release's target release, pinned by number rather than `ubuntu-latest`: a binary
+  # linked against a newer glibc than the machine it lands on will not start, and the default image
+  # moving forward is silent about it. The arm64 half is a native arm64 runner, not an emulated one -
+  # `ubuntu-24.04-arm` is free on public repositories - so the arm64 package is built and checked on the
+  # architecture it is for. `ldd --version` is printed because the number it shows is the promise the
+  # package makes; if it ever changes, it is at least in the log of the run that changed it.
+  linux:
+    needs: tooling
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runs-on: ubuntu-24.04
+          - arch: aarch64
+            runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Menu entry check
+        # `desktop-file-utils` is the only package installed here, and that is a measurement rather than
+        # an assumption: the Linux binary's dependency list is `libgcc_s`, `libm` and `libc` and nothing
+        # else, because eframe 0.38 draws its own menus - there is no `gtk`, `muda` or `ashpd` anywhere in
+        # the crate graph. Adding `libgtk-3-dev` "because GUI" would be the guess this whole file avoids.
+        run: |
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y desktop-file-utils
+          desktop-file-validate packaging/OSDFollow.desktop
+      - run: ldd --version | head -1
+      - run: packaging/linux-package.sh
+      - name: Install the package into a clean system and run it
+        # The test a hand-written dependency list cannot pass: a container with nothing but the base
+        # image, the `.deb`, and apt resolving `Depends` from the network. If a library is missing from
+        # the list, this is where it shows, rather than on a customer's Ubuntu box three weeks later.
+        # `--version` is enough: the loader pulls in every linked library before `main`, so a runtime
+        # dependency nobody named fails here even though no window is opened.
+        run: docker run --rm -v "$PWD/dist:/d" ubuntu:24.04 bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y /d/OSDFollow-*-linux-${{ matrix.arch }}.deb && OSDFollow --version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+
+  # Apple Silicon, and the bundle is the deliverable rather than the loose executable: no Info.plist
+  # means no bundle identifier, so no Dock identity, no icon and nothing for issue 2 to sign or
+  # notarise. Unsigned today, which means "Open Anyway" in System Settings on first launch; the
+  # certificate that removes that step is issue 2's decision, and `packaging/macos-bundle.sh` is the
+  # script it will be applied from.
   macos:
     needs: tooling
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release
-      - name: Package
-        shell: bash
-        run: |
-          # `cut`, not sed: `sed -n 's/^version = "\([^"]*\)"/\1/p'` prints the whole line with the
-          # substitution in it, so the comment after the version number ended up inside an asset name
-          # - which is how this file produced `OSDFollow-1.0.1  # z bumps with every published
-          # build; x or y only on request-macos-aarch64.zip` on its first run.
-          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
-          test -n "$version" || { echo "no version in Cargo.toml"; exit 1; }
-          mkdir -p dist
-          cp target/release/OSDFollow dist/
-          zip -j "dist/OSDFollow-$version-macos-aarch64.zip" dist/OSDFollow LICENSE
-          rm dist/OSDFollow
+      - run: packaging/macos-bundle.sh
       - uses: actions/upload-artifact@v4
         with:
           name: macos-aarch64
-          path: dist/*.zip
+          path: dist/*
 
   sums:
-    needs: [windows, macos]
+    needs: [windows, macos, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -164,7 +213,7 @@ jobs:
   draft:
     # Tag runs only, and even then it stops at a draft: `gh release list` will show it, the public
     # page will not.
-    needs: [windows, macos, sums]
+    needs: [windows, macos, linux, sums]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

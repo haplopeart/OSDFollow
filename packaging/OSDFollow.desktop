@@ -1,0 +1,18 @@
+# Installed to /usr/share/applications by packaging/linux-package.sh.
+#
+# No MimeType key, on purpose. Registering this as a handler for text/plain would put an entry in every
+# "Open with" menu on the desktop for every text file, which is a louder claim on someone's machine than
+# opening a log from inside the program or naming the file on the command line. The per-machine Windows
+# installer made the same decision for the `.log` extension for the same reason - see installer/product.wxs.
+[Desktop Entry]
+Type=Application
+Version=1.1
+Name=OSDFollow
+GenericName=Log viewer
+Comment=View and follow ConfigMgr-style trace logs
+Exec=OSDFollow %f
+Icon=OSDFollow
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=CMTrace;smsts.log;trace;log;
+StartupNotify=true

@@ -14,16 +14,23 @@ running it. `Tests` means the unit tests ran on that machine. The rules check
 (`--mechanics-check`, the thing that says the implementation still matches the recorded evidence) is
 Windows-only, because several of its rules are about Windows strings and the system error table.
 
-| Target | Checked | Built | Tests | Where |
-|---|---|---|---|---|
-| `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | development machine, `windows-latest` |
-| `aarch64-pc-windows-msvc` | yes | yes, cross-built in CI | **never** | the artefact's PE header says `Machine 0xAA64`, so it is an ARM64 image and not an AMD64 one with a label; nobody has executed it |
-| `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | **no window has ever been opened on Linux** |
-| `aarch64-unknown-linux-gnu` | yes | no | no | needs the hardware |
-| `x86_64-apple-darwin` | yes | no | no | Intel macOS |
-| `aarch64-apple-darwin` | yes | yes | yes, on `macos-latest` | CI only; nobody has seen the window on a Mac |
-| `x86_64-unknown-freebsd` | yes | no | no | the brief named the BSDs; nothing here goes further than types |
-| `aarch64-unknown-freebsd` | yes | no | no | as above |
+| Target | Checked | Built | Tests | Package | Where |
+|---|---|---|---|---|---|
+| `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | `.zip`, `.msi` | development machine, `windows-latest` |
+| `aarch64-pc-windows-msvc` | yes | yes, cross-built in CI | **never** | `.zip`, `.msi` | the artefact's PE header says `Machine 0xAA64`, so it is an ARM64 image and not an AMD64 one with a label; nobody has executed it or run `msiexec` on it |
+| `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | `.deb`, `.tar.gz` | the `.deb` installs and `--version` runs in a clean `ubuntu:24.04` container; **no window has ever been opened on Linux** |
+| `aarch64-unknown-linux-gnu` | yes | yes, on a native arm64 runner | no | `.deb`, `.tar.gz` | packaged, never installed, needs the hardware |
+| `x86_64-apple-darwin` | yes | no | no | none | Intel macOS |
+| `aarch64-apple-darwin` | yes | yes | yes, on `macos-latest` | `.app` in a `.zip`, `.dmg` | CI only; nobody has seen the window on a Mac, and the bundle is unsigned |
+| `x86_64-unknown-freebsd` | yes | no | no | none | the brief named the BSDs; nothing here goes further than types |
+| `aarch64-unknown-freebsd` | yes | no | no | none | as above |
+
+A fourth word belongs in that list, because a package is not a running program either. Every row with a
+`Package` entry has a file that a build machine produced and, in three of the six cases, never installed:
+the Windows AMD64 `.msi` has been validated by WiX's ICE rules and never by `msiexec`, and the Linux and
+macOS packages have never been put on a desktop at all. The packaging itself is the same code in CI and
+locally - `packaging/linux-package.sh` and `packaging/macos-bundle.sh` - which is how the `.deb`'s
+dependency list got checked in a clean container before any of it was published.
 
 The first release is Windows AMD64. Windows ARM64 is the second target, and its binary has never been
 executed by anyone, which is stated rather than hidden: if you have a Windows on ARM device and run
@@ -101,6 +108,7 @@ Then report three things, which are what an issue needs in order to be acted on:
 `OSDFollow --version`, which rows or dialogs are wrong, and a screenshot of one that is. An issue that
 says "it looks off on Linux" cannot be fixed; one with a screenshot of misaligned columns can.
 
-If you have a Windows on ARM device: run the `osdfollow-windows-arm64` artefact from the CI run, say
-whether it started, and whether `--version` prints `aarch64-pc-windows-msvc` (it should - the target
-triple is baked in at build time, not guessed at run time).
+If you have a Windows on ARM device: install `OSDFollow-<version>-windows-aarch64.msi`, or unzip
+`OSDFollow-<version>-windows-aarch64.zip` and run it, say whether it started, and whether `--version`
+prints `aarch64-pc-windows-msvc` (it should - the target triple is baked in at build time, not guessed at
+run time).

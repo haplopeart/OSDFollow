@@ -29,6 +29,17 @@ removes the program and its PATH entry and leaves `%APPDATA%\osdfollow` (your hi
 recent files) alone. Both files are unsigned until signing is settled in issue #2, so SmartScreen will
 warn on first run.
 
+Off Windows there is one file per shape as well, built the same way CI builds it (`packaging/`). On
+Linux: `OSDFollow-<version>-linux-x86_64.deb` (or `-aarch64`), which installs a menu entry and an icon and
+takes its dependencies from what the binary actually linked, and `OSDFollow-<version>-linux-<arch>.tar.gz`
+for a machine where installing is not wanted - it is a `usr` prefix, so `tar -xzf -C /`. On Apple
+Silicon: `OSDFollow-<version>-macos-aarch64.dmg`, drag the app to Applications, or the `.zip` of the same
+bundle. No macOS package is signed or notarised, so the first launch is refused and you allow it in
+**System Settings → Privacy & Security → Open Anyway**; that is issue #2's certificate, not a bug in the
+bundle. Nothing
+off Windows has been installed on a real desktop by anyone, which [PORTABILITY.md](PORTABILITY.md) says
+row by row.
+
 Windows AMD64 is the platform this has been run, compared and measured on. The other seven targets -
 Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
 some of them run their tests in CI, but nobody has opened a window on any of them.

@@ -49,7 +49,21 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 * The windowless half of the program - the parser, the settings file, the locale calls and the synthetic
   log generator - is a library target (`src/lib.rs`), because libFuzzer cannot link against a `[[bin]]`.
   The binary still owns the application; none of those modules refer to it.
-* `SECURITY.md`, `CONTRIBUTING.md`, `.gitattributes`, a bug report template and `.github/FUNDING.yml`.
+* `packaging/linux-package.sh`: one `.deb` and one `.tar.gz` from the same staged tree, with the
+  dependency list read off `ldd` through the package database rather than typed out, the menu entry
+  checked by `desktop-file-validate`, and the icon installed into `hicolor` with the cache refresh that a
+  plain file copy needs. The release job installs the resulting `.deb` into an empty `ubuntu:24.04`
+  container and runs `OSDFollow --version`, which is the test a hand-written dependency list cannot pass.
+* `packaging/macos-bundle.sh`: a real `.app` bundle - `Info.plist` with the bundle identifier, an
+  `LSMinimumSystemVersion` read off the binary instead of guessed, the icon, the licence inside the bundle -
+  shipped as a `.zip` and a drag-to-Applications `.dmg`, `plutil -lint` as its test. Unsigned: signing and
+  notarising are issue 2, so the first launch is allowed by hand in System Settings.
+* Linux AMD64 and ARM64 are built in the release workflow. The runner is pinned to `ubuntu-24.04` by
+  number, not `ubuntu-latest`, because a binary linked against a newer glibc than the target ships will
+  not start there and the default image moves silently; the ARM64 package is built on a native ARM64
+  runner rather than emulated. FreeBSD is not packaged - no runner, no test, so no promise
+  (`PORTABILITY.md`).
+
 
 * `PORTABILITY.md`: which of the eight targets has been **run**, which has only been compiled, where
   the evidence came from, and what a first run on each is likely to show - elevation prompts that have
@@ -94,6 +108,13 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 
 ### Fixed
 
+* The release build published a debugging file as an installable asset. `light.exe -pdbout=<path>` is not
+  the syntax: light reports an unrecognised option as warning LGHT1098 and exits **0**, so the job was
+  green while the WiX debugging database landed beside the `.msi` in `dist`, was uploaded, and was listed in
+  `SHA256SUMS` next to files a person is meant to install. The space-separated form is used now, and the job
+  fails if `dist` holds anything that is not this matrix entry's `.zip` or `.msi` - the same rule that
+  caught a loose `OSDFollow.exe` and `LICENSE` a run earlier, so a warning that does not fail a build no
+  longer has to be noticed in a log.
 * A `time` attribute holding anything non-ASCII stopped the program. The milliseconds were cut out of the
   attribute at a byte count, so `time="1:1:1.1é"` put the cut inside a character, and a byte index inside a
   character is a panic rather than a rejected attribute. Found by the fuzzer within seconds of it existing.

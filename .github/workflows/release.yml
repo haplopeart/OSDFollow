@@ -163,13 +163,31 @@ jobs:
           desktop-file-validate packaging/OSDFollow.desktop
       - run: ldd --version | head -1
       - run: packaging/linux-package.sh
-      - name: Install the package into a clean system and run it
-        # The test a hand-written dependency list cannot pass: a container with nothing but the base
-        # image, the `.deb`, and apt resolving `Depends` from the network. If a library is missing from
-        # the list, this is where it shows, rather than on a customer's Ubuntu box three weeks later.
-        # `--version` is enough: the loader pulls in every linked library before `main`, so a runtime
-        # dependency nobody named fails here even though no window is opened.
-        run: docker run --rm -v "$PWD/dist:/d" ubuntu:24.04 bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y /d/OSDFollow-*-linux-${{ matrix.arch }}.deb && OSDFollow --version"
+      - name: Install the package into a clean system, and open a window
+        # Two claims, in a container that starts empty. First: apt can satisfy `Depends` with
+        # `--no-install-recommends`, so nothing arrives by friendship - a dependency nobody named fails
+        # here rather than on a customer's Ubuntu three weeks later. Second: the installed binary opens a
+        # window. That second one is the interesting test, because the X11 and Wayland libraries `winit`
+        # opens with `dlopen` are invisible to `ldd`, and a package built from `ldd` alone installs
+        # happily and then refuses to show anything. `--version` is not enough for the first claim either:
+        # the loader pulls in every linked library before `main`, so a missing one fails even with no
+        # window. The only things added by hand are a display server, its software driver and one font -
+        # scaffolding, not dependencies.
+        run: |
+          docker run --rm -e ARCH="${{ matrix.arch }}" -v "$PWD/dist:/d" ubuntu:24.04 bash -c '
+            apt-get update -qq
+            # `echo` rather than a bare glob: exactly one `.deb` per architecture is in the directory, and
+            # this names it without hard-coding the version into the workflow.
+            deb=$(echo /d/OSDFollow-*-linux-"$ARCH".deb)
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              "$deb" xvfb xauth libgl1-mesa-dri libegl-mesa0 fonts-liberation
+            OSDFollow --version
+            OSDFollow --make-test-log /tmp/verify.log --format mixed --lines 500
+            xvfb-run -a -s "-screen 0 1400x900x24" timeout 90 OSDFollow \
+              --tab /tmp/verify.log --screenshot /tmp/verify.png
+            test -s /tmp/verify.png
+            echo "the installed package opened a window and rendered a log"
+          '
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}

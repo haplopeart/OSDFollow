@@ -56,7 +56,13 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   dependency list read off `ldd` through the package database rather than typed out, the menu entry
   checked by `desktop-file-validate`, and the icon installed into `hicolor` with the cache refresh that a
   plain file copy needs. The release job installs the resulting `.deb` into an empty `ubuntu:24.04`
-  container and runs `OSDFollow --version`, which is the test a hand-written dependency list cannot pass.
+  container and with `--no-install-recommends` and opens a window in it, which is the test a hand-written dependency list
+   cannot pass - and it found a hole in a machine-derived one too. `winit` opens the X11 and Wayland client
+   libraries with `dlopen`, so they are absent from `ldd`, and a package built from `ldd` alone installed
+   cleanly into an empty container and then refused to show anything: first
+   `libXcursor.so.1: cannot open shared object file`, then `Library libxkbcommon-x11.so could not be
+   loaded`. Those nine libraries are now named in `Depends` by measurement, and the container test is what
+   keeps the list honest when `winit` changes.
 * `packaging/macos-bundle.sh`: a real `.app` bundle - `Info.plist` with the bundle identifier, an
   `LSMinimumSystemVersion` read off the binary instead of guessed, the icon, the licence inside the bundle -
   shipped as a `.zip` and a drag-to-Applications `.dmg`, `plutil -lint` as its test. Unsigned: signing and

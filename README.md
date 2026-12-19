@@ -30,8 +30,9 @@ recent files) alone. Both files are unsigned until signing is settled in issue #
 warn on first run.
 
 Off Windows there is one file per shape as well, built the same way CI builds it (`packaging/`). On
-Linux: `OSDFollow-<version>-linux-x86_64.deb` (or `-aarch64`), which installs a menu entry and an icon and
-takes its dependencies from what the binary actually linked, and `OSDFollow-<version>-linux-<arch>.tar.gz`
+Linux: `OSDFollow-<version>-linux-x86_64.deb` (or `-aarch64`), which installs a menu entry and an
+icon and takes its dependencies from what the binary actually linked plus the X11 and Wayland
+libraries `winit` opens at window time, and `OSDFollow-<version>-linux-<arch>.tar.gz`
 for a machine where installing is not wanted - it is a `usr` prefix, so `tar -xzf -C /`. On Apple
 Silicon: `OSDFollow-<version>-macos-aarch64.dmg`, drag the app to Applications, or the `.zip` of the same
 bundle. No macOS package is signed or notarised, so the first launch is refused and you allow it in

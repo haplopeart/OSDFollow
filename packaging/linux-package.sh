@@ -17,12 +17,12 @@
 # `libc6 (>= 2.41)`, which Ubuntu 24.04 cannot satisfy, and installing the result refused with "held
 # broken packages". The package said where it had really been built. Nothing had to be remembered.
 #
-# What `ldd` cannot see is the honest limit of this rule. winit opens the X11 and Wayland client
-# libraries with `dlopen` when the window is created, so they are not linked, do not appear in `ldd`, and
-# are not in `Depends`. Any Ubuntu with a desktop has them; a minimal server does not, and no amount of
-# `ldd` will show it, because the binary does not ask for them until it is asked for a window. Listing
-# them by hand would be the guesswork this rule exists to avoid - so it is written here instead of hidden
-# in a dependency line nobody can check.
+# What `ldd` cannot see is the other half of this file. `winit` opens the X11 and Wayland client libraries
+# with `dlopen` when the window is created, so they are not linked, do not appear here, and a `Depends`
+# derived from `ldd` alone installs cleanly on a minimal system and then refuses to show a window. They are
+# named below by measurement - two containers with nothing but the package said `libXcursor.so.1: cannot
+# open shared object file`, then `Library libxkbcommon-x11.so could not be loaded` - and the release job
+# opens a window after a bare install, which is what keeps the list honest as `winit` changes.
 #
 # Locally, the same script, the same way CI runs it:
 #
@@ -113,6 +113,30 @@ esac
 depends=$(printf '%s\n' $packages | sort -u | grep -v '^libc6$' | tr '\n' ',' | sed 's/,$//') || true
 Depends="libc6 (>= $libc_version)"
 [ -n "$depends" ] && Depends="$Depends, $depends"
+
+# The libraries `ldd` cannot see, named because they were measured rather than assumed.
+#
+# `winit` opens the X11 and Wayland client libraries with `dlopen` when it creates a window. They are not
+# linked, so they appear nowhere in the binary, and a package that depends only on `ldd` installs cleanly
+# and then refuses at the moment someone wants a window. Two container runs, each with this `.deb` and
+# nothing else, said so directly:
+#
+#     libXcursor.so.1: cannot open shared object file: No such file or directory
+#     Library libxkbcommon-x11.so could not be loaded.
+#
+# The set below is what made the window open with `--no-install-recommends`, i.e. nothing pulled in by
+# accident: the X11 client libraries `winit` reaches for, the Wayland ones, and `libegl1`/`libgl1` as the
+# vendor-neutral GL dispatchers. The software driver (`libgl1-mesa-dri`) is deliberately not here - a real
+# machine supplies EGL with its own GPU driver, and pinning Mesa would say something about this program
+# that is not true.
+#
+# The release job proves the whole list by installing the package into an empty Ubuntu, adding nothing but
+# a display server and a driver, and opening a window; if one of these names goes stale or a new library
+# joins the set, that step is where it shows.
+runtime="libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 libwayland-cursor0 libegl1 libgl1"
+for name in $runtime; do
+  Depends="$Depends, $name"
+done
 
 installed_size=$(du -sk "$root/usr" | cut -f1)
 

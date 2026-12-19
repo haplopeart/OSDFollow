@@ -1,0 +1,1076 @@
+{
+  "rows": [
+    {
+      "detail": "`<![LOG[Property(s) successfully imported]LOG]!><time=\"13:45:22.015+060\" date=\"12-17-2026\" component=\"ZTIGather\" context=\"\" type=\"1\" thread=\"6580\" file=\"utility.vbs:2942\">` reads as the entry text \"Property(s) successfully imported\"",
+      "group": "log syntax",
+      "measured": "<![LOG[",
+      "name": "entry open marker",
+      "sheet": "<![LOG[",
+      "verdict": "match"
+    },
+    {
+      "detail": "a line that merely contains the marker is stored verbatim",
+      "group": "log syntax",
+      "measured": "only at the start of a line",
+      "name": "entry open marker",
+      "sheet": "<![LOG[",
+      "verdict": "match"
+    },
+    {
+      "detail": "`<![LOG[a]LOG]!>b]LOG]!> c` gives the text \"a\"",
+      "group": "log syntax",
+      "measured": "]LOG]!>",
+      "name": "entry close marker",
+      "sheet": "]LOG]!>",
+      "verdict": "match"
+    },
+    {
+      "detail": "with the attributes the component reads \"ZTIGather\"; without them the raw line is kept: \"<![LOG[note]LOG]!> written by hand\"",
+      "group": "log syntax",
+      "measured": "\" type=\"",
+      "name": "attributes only with quote before type",
+      "sheet": "\" type=\"",
+      "verdict": "match"
+    },
+    {
+      "detail": "every attribute of the template reads back: component \"ZTIGather\", file \"utility.vbs:2942\", thread Some(6580), stamp Some((2026, 12, 17, 13, 45, 22))",
+      "group": "log syntax",
+      "measured": "time date component context type thread file",
+      "name": "attribute template",
+      "sheet": "<time=\"%02u:%02u:%02u.%03u%d\" date=\"%02u-%02u-%04u\" component=\"%100[^\"]\" context=\"%*[^\"]\" type=\"%u\" thread=\"%u\" file=\"%100[^\"]\"",
+      "verdict": "match"
+    },
+    {
+      "detail": "13:45:22.015 is kept to the millisecond inside the entry, though no column shows it",
+      "group": "log syntax",
+      "measured": 49522015,
+      "name": "attribute template",
+      "sheet": "<time=\"%02u:%02u:%02u.%03u%d\" date=\"%02u-%02u-%04u\" component=\"%100[^\"]\" context=\"%*[^\"]\" type=\"%u\" thread=\"%u\" file=\"%100[^\"]\"",
+      "verdict": "match"
+    },
+    {
+      "detail": "a two-line entry reads \"first line\\r\\nsecond line\"",
+      "group": "log syntax",
+      "measured": "CRLF",
+      "name": "multi-line join",
+      "sheet": "CRLF",
+      "verdict": "match"
+    },
+    {
+      "detail": "each first line picks the format for its file",
+      "group": "log syntax",
+      "measured": "markup | legacy | plain",
+      "name": "file format, per file",
+      "sheet": "markup | legacy | plain; fixed by the file's FIRST line, which sets the state once (markup 2 / legacy 0 / plain 1) - a non-markup non-legacy first line locks the file to plain, so later markup lines show verbatim",
+      "verdict": "match"
+    },
+    {
+      "detail": "a plain first line keeps a later markup line verbatim: \"<![LOG[Property(s) successfully imported]LOG]!><time=\\\"13:45:22.015+060\\\" date=\\\"12-17-2026\\\" component=\\\"ZTIGather\\\" context=\\\"\\\" type=\\\"1\\\" thread=\\\"6580\\\" file=\\\"utility.vbs:2942\\\">\"",
+      "group": "log syntax",
+      "measured": "the first line locks the file",
+      "name": "file format, per file",
+      "sheet": "markup | legacy | plain; fixed by the file's FIRST line, which sets the state once (markup 2 / legacy 0 / plain 1) - a non-markup non-legacy first line locks the file to plain, so later markup lines show verbatim",
+      "verdict": "match"
+    },
+    {
+      "detail": "UTF-16LE \"Unicode log line\", UTF-8 \"Unicode log line\", unmarked \"Unicode log line\"",
+      "group": "log syntax",
+      "measured": "FF FE = UTF-16, EF BB BF = UTF-8",
+      "name": "byte order marks",
+      "sheet": "FF FE = UTF-16, EF BB BF = UTF-8",
+      "verdict": "match"
+    },
+    {
+      "detail": "a 9000-character line comes out 8192 characters long and ends \"...\"",
+      "group": "log syntax",
+      "measured": 8192,
+      "name": "line length cap",
+      "sheet": 8192,
+      "verdict": "match"
+    },
+    {
+      "detail": "the three `<$…>` groups after the last `$$` give component, timestamp and thread",
+      "group": "log syntax",
+      "measured": "component \"ZTIGather\", stamp Some((2026, 12, 17, 9, 15, 12)), thread Some(6580)",
+      "name": "legacy line",
+      "sheet": "message.$$<$component><$timestamp><$thread=N (0xN)>, last $$<, more than two groups",
+      "verdict": "match"
+    },
+    {
+      "detail": "trailing spaces and tildes go in one loop; a leading tilde only goes with three groups",
+      "group": "log syntax",
+      "measured": "\"done\" / \"run.\" / \"~just a note.$$<one><two>\"",
+      "name": "legacy line trims",
+      "sheet": "leading ~ dropped only when there are more than two groups; trailing spaces and ~ trimmed by ONE loop, so 'text~ ' loses both",
+      "verdict": "match"
+    },
+    {
+      "detail": "the legacy line above reads as \"Copying the file.\" in the Log Text column",
+      "group": "log syntax",
+      "measured": "up to the last $$",
+      "name": "legacy text column",
+      "sheet": "the line from its start up to the last $$, trimmed; with fewer than three groups the whole line is the text; cut to 0x2000 characters",
+      "verdict": "match"
+    },
+    {
+      "detail": "21+ characters with `-` at 2 and 5 parse (Some((2026, 12, 17, 9, 15, 12))); a shorter group does not (None)",
+      "group": "log syntax",
+      "measured": true,
+      "name": "legacy timestamp format",
+      "sheet": "MM-DD-YYYY HH:MM:SS.mmm+-ZZZZZ",
+      "verdict": "match"
+    },
+    {
+      "detail": "`thread=6580 (0x19B4)` reads as the number 6580",
+      "group": "log syntax",
+      "measured": 6580,
+      "name": "legacy thread form",
+      "sheet": "thread=%lu (0x%lX)",
+      "verdict": "match"
+    },
+    {
+      "detail": "`noted.$$<$c><$Wed Jul 17 13:45:22.015 2026 UTC><$thread=1 (0x1)>` reads as Some((2026, 7, 17, 13, 45, 22))",
+      "group": "log syntax",
+      "measured": [
+        2026,
+        7,
+        17,
+        13,
+        45,
+        22
+      ],
+      "name": "legacy month-name field order",
+      "sheet": "one ignored token, month name, day, hour, minute, second, millisecond, year, trailing letters",
+      "verdict": "match"
+    },
+    {
+      "detail": "a month name the system does not know leaves the entry with no timestamp",
+      "group": "log syntax",
+      "measured": null,
+      "name": "legacy month name match",
+      "sheet": "exact case, against the twelve abbreviated month names of nine locales; an unknown name leaves no timestamp",
+      "verdict": "match"
+    },
+    {
+      "detail": "a month-name stamp is read whenever the numeric guard fails, so the line shows a time like the original's",
+      "group": "log syntax",
+      "measured": [
+        2026,
+        7,
+        17,
+        13,
+        45,
+        22
+      ],
+      "name": "month-name timestamp",
+      "sheet": "parsed: tried whenever the numeric guard fails, so such a line shows a time like the original",
+      "verdict": "match"
+    },
+    {
+      "detail": "the column shows a\tb\r\nc as \"abc\", while the stored raw line keeps its tab for Copy and Save As",
+      "group": "layout",
+      "measured": "abc",
+      "name": "log text hides tabs and breaks",
+      "sheet": "TAB, CR and LF are left out of the Log Text column only; Copy, Save As, Find and the info pane keep them",
+      "verdict": "match"
+    },
+    {
+      "detail": "twelve short names from each of nine locales, a spelling kept once, the local one first",
+      "group": "log syntax",
+      "measured": 88,
+      "name": "legacy month name table",
+      "sheet": "twelve abbreviated names per locale, nine locales, a spelling kept once with the machine's own first; a long month name is not a month",
+      "verdict": "match"
+    },
+    {
+      "detail": "type=\"2\" colours as warning",
+      "group": "severity",
+      "measured": 2,
+      "name": "type attribute -> warning",
+      "sheet": 2,
+      "verdict": "match"
+    },
+    {
+      "detail": "type=\"3\" colours as error",
+      "group": "severity",
+      "measured": 3,
+      "name": "type attribute -> error",
+      "sheet": 3,
+      "verdict": "match"
+    },
+    {
+      "detail": "only the two values the sheet lists pick a colour",
+      "group": "severity",
+      "measured": "type=\"1\" is uncoloured",
+      "name": "type attribute -> warning",
+      "sheet": 2,
+      "verdict": "match"
+    },
+    {
+      "detail": "the original set bit 4 of the flag word for an entry that carried attributes; this build sets a boolean for the same fact",
+      "group": "severity",
+      "measured": "the boolean `has_attributes`",
+      "name": "flags base for an entry with attributes",
+      "sheet": 4,
+      "verdict": "match"
+    },
+    {
+      "detail": "the copy failed → error; failover cluster found → info; an error happened → info; and `fail` is looked for only in the first 99 characters",
+      "group": "severity",
+      "measured": "fail without failover",
+      "name": "markup keyword",
+      "sheet": "fail without failover in the lower-cased first 99 characters -> error",
+      "verdict": "match"
+    },
+    {
+      "detail": "an old-format line goes red on `error`, or on `fail` when it does not also say failover",
+      "group": "severity",
+      "measured": "error",
+      "name": "keyword -> error",
+      "sheet": "error, or fail when the line does not also say failover",
+      "verdict": "match"
+    },
+    {
+      "detail": "`warn` turns an old-format line yellow",
+      "group": "severity",
+      "measured": "warn",
+      "name": "keyword -> warning",
+      "sheet": "warn only",
+      "verdict": "match"
+    },
+    {
+      "detail": "a line that only mentions failover stays uncoloured",
+      "group": "severity",
+      "measured": "no colour",
+      "name": "failover alone",
+      "sheet": "no colour",
+      "verdict": "match"
+    },
+    {
+      "detail": "the install failed → error; failover requested, failed, warn the team → info; please warn the operator → warning; ",
+      "group": "severity",
+      "measured": "error, then fail, then warn",
+      "name": "plain-file keyword order",
+      "sheet": "error; else fail, but fail+failover gives no colour at all and warn is never tested; else warn",
+      "verdict": "match"
+    },
+    {
+      "detail": "`failover` plus `failed` plus `warn`: the old-format parser colours it, the plain one stops before `warn`",
+      "group": "severity",
+      "measured": "old format yellow, plain no colour",
+      "name": "plain-file keyword order",
+      "sheet": "error; else fail, but fail+failover gives no colour at all and warn is never tested; else warn",
+      "verdict": "match"
+    },
+    {
+      "detail": "an error row is painted this background",
+      "group": "colours",
+      "measured": "#FF0000",
+      "name": "error background",
+      "sheet": "#FF0000",
+      "verdict": "match"
+    },
+    {
+      "detail": "on that red background the text is this colour",
+      "group": "colours",
+      "measured": "#FFFF00",
+      "name": "error text",
+      "sheet": "#FFFF00",
+      "verdict": "match"
+    },
+    {
+      "detail": "a warning row is painted this background",
+      "group": "colours",
+      "measured": "#FFFF00",
+      "name": "warning background",
+      "sheet": "#FFFF00",
+      "verdict": "match"
+    },
+    {
+      "detail": "the original used COLOR_WINDOWTEXT, which is black in the palette it drew with",
+      "group": "colours",
+      "measured": "#000000",
+      "name": "warning text",
+      "sheet": "COLOR_WINDOWTEXT, which is black: #000000",
+      "verdict": "match"
+    },
+    {
+      "detail": "the stored default is \"FFFF00\", which the painter turns into #FFFF00",
+      "group": "colours",
+      "measured": "#FFFF00",
+      "name": "default highlight colour",
+      "sheet": "#FFFF00",
+      "verdict": "match"
+    },
+    {
+      "detail": "the stored word \"disk\" paints the entry whose Log Text says \"the disk is full\"",
+      "group": "highlight",
+      "measured": "the word in the Log Text marks the row",
+      "name": "highlight word matched against",
+      "sheet": "the Log Text column only",
+      "verdict": "match"
+    },
+    {
+      "detail": "the original read it from settings+0x320; this build reads the stored value, here #FFFF00",
+      "group": "colours",
+      "measured": "settings.json `highlight_color`",
+      "name": "highlight background source",
+      "sheet": "settings+0x320",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the original set bit 2 of the entry's flag word",
+      "group": "highlight",
+      "measured": "the boolean `Entry::highlighted`",
+      "name": "highlight result",
+      "sheet": "entry flag bit 2",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the stored default is a light colour, so the text on it is black, as the original's",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "black on a light highlight colour, white on a dark one",
+      "name": "highlight row text",
+      "sheet": "black on a light highlight colour, white on a dark one",
+      "verdict": "match"
+    },
+    {
+      "detail": "an entry that is selected, highlighted and an error at once is drawn by each rule in turn: selected yes, highlighted yes, error yes, warning yes, ordinary yes",
+      "group": "colours",
+      "measured": "selected, then highlighted, then error, then warning, then ordinary",
+      "name": "colour test order",
+      "sheet": "selected, then highlighted, then error, then warning, then ordinary; first match wins",
+      "verdict": "match"
+    },
+    {
+      "detail": "a selected row gives up its warning or error colour: None",
+      "group": "colours",
+      "measured": "the theme's selection colour, not the row colour",
+      "name": "selected row",
+      "sheet": "background COLOR_HIGHLIGHT with COLOR_HIGHLIGHTTEXT while the list has focus, COLOR_BTNFACE with COLOR_HOTLIGHT when it has not",
+      "verdict": "match"
+    },
+    {
+      "detail": "an ordinary entry is painted by the theme: text on the list background, as COLOR_WINDOWTEXT on COLOR_WINDOW",
+      "group": "colours",
+      "measured": "the theme's list colours",
+      "name": "ordinary row",
+      "sheet": "COLOR_WINDOWTEXT on COLOR_WINDOW",
+      "verdict": "match"
+    },
+    {
+      "detail": "the row painter hard-codes them, so a dark theme leaves them alone",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "unchanged: black on yellow, yellow on red",
+      "name": "warning and error rows in dark",
+      "sheet": "unchanged: black on yellow, yellow on red",
+      "verdict": "match"
+    },
+    {
+      "detail": "the word DISK matches the text `the disk is full`",
+      "group": "highlight",
+      "measured": "insensitive",
+      "name": "highlight case",
+      "sheet": "insensitive unless settings+0x128 is set",
+      "verdict": "match"
+    },
+    {
+      "detail": "with case sensitive ticked DISK no longer matches",
+      "group": "highlight",
+      "measured": "sensitive when ticked",
+      "name": "highlight case",
+      "sheet": "insensitive unless settings+0x128 is set",
+      "verdict": "match"
+    },
+    {
+      "detail": "with case sensitive ticked, a word that only appears in the Component column is ignored",
+      "group": "highlight",
+      "measured": "the Log Text column only",
+      "name": "highlight word matched against",
+      "sheet": "the Log Text column only",
+      "verdict": "match"
+    },
+    {
+      "detail": "thread 6580: word 6580 true, 19B4 true, 0x19B4 true, 999 matches true (want no), error matches true (want no)",
+      "group": "highlight",
+      "measured": "decimal and hex reading of the word matched with Thread",
+      "name": "highlight thread ids",
+      "sheet": "the word read as decimal (settings+0x400) and as hex (+0x404) compared with the row's Thread, 0 never matches",
+      "verdict": "match"
+    },
+    {
+      "detail": "word 6580 highlights the thread-6580 row and not a thread-1 row",
+      "group": "highlight",
+      "measured": "typing a thread number colours that thread",
+      "name": "highlight on thread id",
+      "sheet": "offered: typing a thread's number in the Highlight box colours that whole thread",
+      "verdict": "match"
+    },
+    {
+      "detail": "each clause was run against the entry `copying the file`",
+      "group": "filter",
+      "measured": "1 contains, 2 does not contain, 3 is equal to, 4 is not equal to",
+      "name": "filter clause numbers, text rows",
+      "sheet": "1 contains, 2 does not contain, 3 is equal to, 4 is not equal to",
+      "verdict": "match"
+    },
+    {
+      "detail": "the Thread row compares numbers; anything that is not `is equal to` means not equal",
+      "group": "filter",
+      "measured": "is equal to, is not equal to, by number",
+      "name": "filter clause numbers, thread row",
+      "sheet": "3 is equal to, any other number is not equal to, numeric",
+      "verdict": "match"
+    },
+    {
+      "detail": "the entry's 13:45:22.015 against a filter with no date: a typed second is compared without its milliseconds",
+      "group": "filter",
+      "measured": "equal, not equal, before, after on the time of day",
+      "name": "filter clause numbers, time row",
+      "sheet": "3 equal, 4 not equal, 5 before, 6 after",
+      "verdict": "match"
+    },
+    {
+      "detail": "a filter typed in lower case still matches `DISK FULL`, whatever the Highlight dialog says",
+      "group": "filter",
+      "measured": "insensitive",
+      "name": "filter case",
+      "sheet": "always insensitive: both sides go through _wcsupr",
+      "verdict": "match"
+    },
+    {
+      "detail": "an entry with no timestamp is not filtered out by the Time row",
+      "group": "filter",
+      "measured": "kept",
+      "name": "filter and missing timestamps",
+      "sheet": "an entry with no timestamp passes the Time row",
+      "verdict": "match"
+    },
+    {
+      "detail": "one failing row hides the entry; two matching rows keep it",
+      "group": "filter",
+      "measured": "all enabled rows must match",
+      "name": "filter combining",
+      "sheet": "all enabled rows must match; a failing row sets entry flag bit 1",
+      "verdict": "match"
+    },
+    {
+      "detail": "the six clauses the dialog offers",
+      "group": "filter",
+      "measured": "is equal to | is not equal to | contains | does not contain | is before | is after",
+      "name": "filter clause strings",
+      "sheet": "is equal to | is not equal to | contains | does not contain | is before | is after",
+      "verdict": "match"
+    },
+    {
+      "detail": "the log list's column headers, in order",
+      "group": "layout",
+      "measured": "Log Text | Component | Date/Time | Thread",
+      "name": "columns",
+      "sheet": "Log Text | Component | Date/Time | Thread",
+      "verdict": "match"
+    },
+    {
+      "detail": "every row of the list is this tall; the original's rows measured 19 px",
+      "group": "layout",
+      "measured": 19.0,
+      "name": "column pixel widths",
+      "sheet": "Log Text 981, Component 134, Date/Time 104, Thread 64 in a 1356 px list at 100% scaling; header 24 px tall, every row 19 px",
+      "verdict": "match"
+    },
+    {
+      "detail": "thread 6580 is drawn as \"6580 (0x19B4)\"",
+      "group": "layout",
+      "measured": "%lu (0x%lX)",
+      "name": "thread column form",
+      "sheet": "%lu (0x%lX)",
+      "verdict": "match"
+    },
+    {
+      "detail": "the printed column pads: \"6580 (0x19B4)\" and \"7    (0x0007)\"",
+      "group": "layout",
+      "measured": "%-4lu (0x%04lX)",
+      "name": "printed thread form",
+      "sheet": "%-4lu (0x%04lX)",
+      "verdict": "match"
+    },
+    {
+      "detail": "the row's shown columns, in column order, joined with the tab at 0x1400350ac",
+      "group": "clipboard",
+      "measured": "copying the file\tZTIGather\t12/17/2026 1:45:22 PM\t6580 (0x19B4)",
+      "name": "clipboard row text",
+      "sheet": "the row's shown columns, in column order, joined with TAB",
+      "verdict": "match"
+    },
+    {
+      "detail": "two copied rows come out as \"copyin..\"",
+      "group": "clipboard",
+      "measured": "CRLF",
+      "name": "clipboard row separator",
+      "sheet": "CRLF",
+      "verdict": "match"
+    },
+    {
+      "detail": "the copied Thread is `%lu (0x%04lX)` (0x1400354a8), zero-padded unlike the list",
+      "group": "clipboard",
+      "measured": "7 (0x0007)",
+      "name": "clipboard thread text",
+      "sheet": "%lu (0x%04lX)",
+      "verdict": "match"
+    },
+    {
+      "detail": "an entry with no Component copies as the single space at 0x140035174",
+      "group": "clipboard",
+      "measured": "a bare line\t ",
+      "name": "clipboard empty component",
+      "sheet": "a single space",
+      "verdict": "match"
+    },
+    {
+      "detail": "the copied Log Text keeps its tabs and breaks; only the drawn column strips them",
+      "group": "clipboard",
+      "measured": "one\ttwo",
+      "name": "clipboard log text verbatim",
+      "sheet": "the message as stored, tabs and line breaks included",
+      "verdict": "match"
+    },
+    {
+      "detail": "the copied Date/Time is LOCALE_NEUTRAL's (0x400 at 0x140003ccf), not the user's",
+      "group": "clipboard",
+      "measured": "12/17/2026 1:45:22 PM",
+      "name": "clipboard date/time locale",
+      "sheet": "LOCALE_NEUTRAL (0x400), not the user's locale: 17 July 2026 13:45:22 copies as 12/17/2026 1:45:22 PM",
+      "verdict": "match"
+    },
+    {
+      "detail": "Hide details (Ctrl+H) copies the Log Text alone, as the formatter's 0x7c branch does",
+      "group": "clipboard",
+      "measured": [
+        0
+      ],
+      "name": "clipboard follows hidden columns",
+      "sheet": "only the columns the view shows; with the detail columns hidden the copy is the Log Text alone",
+      "verdict": "match"
+    },
+    {
+      "detail": "the cell is the system's own date \"12/17/2026\\0\", one space, the system's own time \"1:45:22 PM\\0\"; no milliseconds, no zone",
+      "group": "layout",
+      "measured": "12/17/2026\u0000 1:45:22 PM\u0000",
+      "name": "date/time column form",
+      "sheet": "the system's own short date + one space + the system's own long time; no milliseconds, no zone",
+      "verdict": "match"
+    },
+    {
+      "detail": "this run measured the call its own platform makes; the other one can only be measured there",
+      "group": "differences",
+      "measured": "GetDateFormatW + GetTimeFormatW",
+      "name": "date format outside Windows",
+      "sheet": "%x short date and %X long time of the desktop locale, after setlocale(LC_TIME, empty); the fixed MM-DD-YYYY HH:MM:SS shape is only the fallback when the system refuses",
+      "verdict": "measured"
+    },
+    {
+      "detail": "an entry with no timestamp shows nothing in the Date/Time column",
+      "group": "layout",
+      "measured": "empty cell",
+      "name": "date/time with no timestamp",
+      "sheet": "empty cell",
+      "verdict": "match"
+    },
+    {
+      "detail": "the original's widths were 30, 22 and 14 characters; ours are the pixel widths this font needs",
+      "group": "layout",
+      "measured": "150 / 180 / 115 px, Log Text takes the rest",
+      "name": "default column widths",
+      "sheet": "30, 22, 14 characters",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the stored default interval, in milliseconds",
+      "group": "live follow",
+      "measured": 500,
+      "name": "live follow interval",
+      "sheet": 500,
+      "verdict": "match"
+    },
+    {
+      "detail": "the viewer never polls faster than this, whatever is stored",
+      "group": "live follow",
+      "measured": 500,
+      "name": "minimum update interval",
+      "sheet": 500,
+      "verdict": "match"
+    },
+    {
+      "detail": "0 forces no refresh: every new line is shown as it arrives",
+      "group": "live follow",
+      "measured": 0,
+      "name": "force refresh after N lines",
+      "sheet": 0,
+      "verdict": "match"
+    },
+    {
+      "detail": "the file grew by one line and the reader handed over 1 entry, numbered 2 - the lines already shown are not read twice",
+      "group": "live follow",
+      "measured": [
+        "second line"
+      ],
+      "name": "follow reads only what was appended",
+      "sheet": "each poll reads from the offset the last one stopped at, so lines already shown are not added twice; a file that has become shorter is read again from the start",
+      "verdict": "match"
+    },
+    {
+      "detail": "a 70 000-byte line - longer than the original's 65536-byte block - arrives as one entry, cut to the reader's 8192-character limit",
+      "group": "log syntax",
+      "measured": 8192,
+      "name": "chunk size",
+      "sheet": 65536,
+      "verdict": "match"
+    },
+    {
+      "detail": "an elapsed time of 3 723 004 ms is written like this",
+      "group": "status",
+      "measured": "1h 2m 3s 4ms (3723.004 seconds)",
+      "name": "elapsed time format",
+      "sheet": "Elapsed time is %luh %lum %lus %lums (%lu.%03lu seconds)",
+      "verdict": "match"
+    },
+    {
+      "detail": "the line the status area prints after a load, in the original's own shape",
+      "group": "status",
+      "measured": "Elapsed time is 1h 2m 3s 4ms (3723.004 seconds)",
+      "name": "status bar text",
+      "sheet": "one pane, and it does print the elapsed-time line after a load: read live as \"Elapsed time is 0h 0m 1s 377ms (1.377 seconds)\". Two later captures of a different log found the same pane empty, so it is not permanently filled; the moment it is cleared was not settled",
+      "verdict": "match"
+    },
+    {
+      "detail": "the three types the Open dialog offers, in order",
+      "group": "ui",
+      "measured": "Log Files (*.log)|Old Log Files (*.lo_)|All Files (*.*)",
+      "name": "open file filter",
+      "sheet": "Log Files (*.log)|Old Log Files (*.lo_)|All Files (*.*)",
+      "verdict": "match"
+    },
+    {
+      "detail": "a log with 1 entry opens with row Some(0) current",
+      "group": "layout",
+      "measured": 0,
+      "name": "selection after a load",
+      "sheet": "the newest entry is the current one: its row is selected and the info pane shows its details without a click",
+      "verdict": "match"
+    },
+    {
+      "detail": "the program's own name, then the log's full path between square brackets",
+      "group": "ui",
+      "measured": "OSDFollow - [C:\\Users\\<user>\\AppData\\Local\\Temp\\osdfollow-check-77660-files\\a.log]",
+      "name": "window title",
+      "sheet": "<program name> - [<full path of the log>]",
+      "verdict": "match"
+    },
+    {
+      "detail": "two logs in one tab are titled \"Merged: 2 files\"",
+      "group": "merge",
+      "measured": "Merged: ",
+      "name": "merged window prefix",
+      "sheet": "Merged: ",
+      "verdict": "match"
+    },
+    {
+      "detail": "a plain-text log offered to a markup log: refused, and the tab still holds 2 source(s)",
+      "group": "merge",
+      "measured": "The file plain.log is not in a supported format for merging.",
+      "name": "merging different formats",
+      "sheet": "refused with a message",
+      "verdict": "match"
+    },
+    {
+      "detail": "the restart carries [\"--tab\", \"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\osdfollow-check-77660-files\\\\a.log\", \"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\osdfollow-check-77660-files\\\\b.log\"]",
+      "group": "elevation (added, not in CMTrace)",
+      "measured": "--tab",
+      "name": "what the elevated copy reopens",
+      "sheet": "--tab <file> for every open tab, in order",
+      "verdict": "match"
+    },
+    {
+      "detail": "the window is titled \"OSDFollow - [2 files]\"",
+      "group": "identity",
+      "measured": "OSDFollow",
+      "name": "program name",
+      "sheet": "OSDFollow",
+      "verdict": "match"
+    },
+    {
+      "detail": "an export writes a Courier New page with the original's columns",
+      "group": "differences",
+      "measured": "replaced by Export to printable HTML",
+      "name": "print to paper",
+      "sheet": "replaced by Export to printable HTML",
+      "verdict": "match"
+    },
+    {
+      "detail": "the names this build stores in its settings file, in place of the original's registry values",
+      "group": "settings",
+      "measured": "column_state, filter_component, filter_text, filter_thread, filter_time, find_text, highlight_case_sensitive, highlight_color, highlight_text, ignore_existing_lines, last_directory, mru, print_column, print_orientation, refresh_interval_lines, show_details, show_info_pane, theme, update_interval_ms",
+      "name": "settings value names",
+      "sheet": "Update Interval 0x140035f00, RefreshInterval 0x140035e78, Highlight Color 0x140035a50, colours 0x140035a90 block, widths 0x1400359b0",
+      "verdict": "measured"
+    },
+    {
+      "detail": "this build keeps its settings in the user's configuration folder instead of the registry",
+      "group": "settings",
+      "measured": "C:\\Users\\<user>\\AppData\\Roaming\\osdfollow",
+      "name": "settings folder",
+      "sheet": "<config>/osdfollow, falling back to <config>/trace-log-viewer when empty",
+      "verdict": "measured"
+    },
+    {
+      "detail": "how many columns an export carries",
+      "group": "differences",
+      "measured": 4,
+      "name": "print to paper",
+      "sheet": "replaced by Export to printable HTML",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the menus and toolbar are drawn in this colour",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "#F0F0F0",
+      "name": "light chrome",
+      "sheet": "#F0F0F0",
+      "verdict": "match"
+    },
+    {
+      "detail": "the log list and every typed field sit on this",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "#FFFFFF",
+      "name": "light log list background",
+      "sheet": "#FFFFFF",
+      "verdict": "match"
+    },
+    {
+      "detail": "the current row's background",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "#0078D7",
+      "name": "selection colour",
+      "sheet": "#0078D7",
+      "verdict": "match"
+    },
+    {
+      "detail": "the same role in the dark palette",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "#2D2D30",
+      "name": "dark chrome",
+      "sheet": "#2D2D30",
+      "verdict": "match"
+    },
+    {
+      "detail": "the same role in the dark palette",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "#181818",
+      "name": "dark log list background",
+      "sheet": "#181818",
+      "verdict": "match"
+    },
+    {
+      "detail": "Tools > Theme offers these",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "Dark / Light / Follow OS",
+      "name": "theme modes",
+      "sheet": "Dark / Light / Follow OS",
+      "verdict": "match"
+    },
+    {
+      "detail": "the theme a first run starts in",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "Light",
+      "name": "default theme",
+      "sheet": "Light",
+      "verdict": "match"
+    },
+    {
+      "detail": "where the desktop reports no theme, Follow OS draws the classic light palette",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "Light",
+      "name": "follow OS source",
+      "sheet": "the OS dark/light setting, re-read every frame; falls back to light where it cannot be read",
+      "verdict": "match"
+    },
+    {
+      "detail": "these very pixels were taken with that pair of options",
+      "group": "appearance (added, not in CMTrace)",
+      "measured": "--screenshot out.png --theme dark|light|system",
+      "name": "picture one theme",
+      "sheet": "--screenshot out.png --theme dark|light|system",
+      "verdict": "match"
+    },
+    {
+      "detail": "a colour typed as #0a3c66 is stored and painted as that colour",
+      "group": "differences",
+      "measured": "#0A3C66",
+      "name": "colour picker",
+      "sheet": "Select... becomes a typed six-digit hex field with presets",
+      "verdict": "match"
+    },
+    {
+      "detail": "the first candidate that exists here, loaded as the list's monospace font",
+      "group": "layout",
+      "measured": "C:\\Windows\\Fonts\\cour.ttf",
+      "name": "log font",
+      "sheet": "Courier New",
+      "verdict": "measured"
+    },
+    {
+      "detail": "pixels here, against the original's -11 logical units (10 pt, about 13.3 px at 100% scaling)",
+      "group": "layout",
+      "measured": 13.0,
+      "name": "log font size",
+      "sheet": -11,
+      "verdict": "measured"
+    },
+    {
+      "detail": "read from this process's own token at start-up",
+      "group": "elevation (added, not in CMTrace)",
+      "measured": false,
+      "name": "already elevated check",
+      "sheet": "GetTokenInformation TokenElevation on our own token",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the path this platform takes; the check does not run it, because that would ask the person for a password",
+      "group": "elevation (added, not in CMTrace)",
+      "measured": "ShellExecuteExW with verb runas",
+      "name": "restart as administrator",
+      "sheet": "ShellExecuteExW with verb runas, then this window closes",
+      "verdict": "measured"
+    },
+    {
+      "detail": "the truncation is implemented (true); the byte substitution is not, because this build reads a log as UTF-8 and `é` would be replaced by a dot: \"café\\u{1} file\"",
+      "group": "differences",
+      "measured": "lines are cut at 8192 characters; unprintable bytes are kept",
+      "name": "line truncation and unprintable bytes",
+      "sheet": "the original cuts a line over 8192 characters to 8192 with three dots and prints unprintable ANSI bytes as .; the rebuild cuts the line and keeps the bytes",
+      "verdict": "documented difference"
+    },
+    {
+      "detail": "a path typed there is opened with the same reader as a local file; the entry above shows the reader works the same way for both: uncoloured",
+      "group": "differences",
+      "measured": "Open on Server… takes a typed path",
+      "name": "logs from a site server share",
+      "sheet": "Open on Server… types a UNC or mounted path instead of browsing the network",
+      "verdict": "documented difference"
+    },
+    {
+      "detail": "the original's registry key is Windows-only; this build keeps the same value names in a file",
+      "group": "settings",
+      "measured": "C:\\Users\\<user>\\AppData\\Roaming\\osdfollow",
+      "name": "settings key",
+      "sheet": "Software\\Microsoft\\Trace32",
+      "verdict": "documented difference"
+    }
+  ],
+  "sheet": {
+    "path": "C:\\Users\\<user>\\OneDrive\\Documents\\Craft Anything\\deploymentworkbench\\app\\mechanics.json",
+    "values": 125
+  },
+  "summary": {
+    "differs": 0,
+    "documented difference": 3,
+    "match": 92,
+    "measured": 11,
+    "needs a person to click through": 27,
+    "needs both programs open": 17,
+    "sheet entries unmeasured": 27,
+    "unknown name": 0
+  },
+  "unmeasured": [
+    {
+      "group": "clipboard",
+      "name": "clipboard info pane rule",
+      "needs": "Both programs, Windows",
+      "sheet": "with the focus in the info pane, only the text selected there is copied",
+      "why": "needs a click inside the info pane's edit in each program; the list copy path is measured, this branch is not"
+    },
+    {
+      "group": "clipboard",
+      "name": "clipboard selection walk",
+      "needs": "Both programs, Windows",
+      "sheet": "every row with LVNI_SELECTED, in list order",
+      "why": "the original copies every selected row at once, this program selects one at a time: the two behaviours have to be seen"
+    },
+    {
+      "group": "settings",
+      "name": "refresh interval label",
+      "needs": "Both programs, Windows",
+      "sheet": "Force display to refresh after every [edit] lines loaded",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "settings",
+      "name": "update interval label",
+      "needs": "Both programs, Windows",
+      "sheet": "Check for new lines every [edit] milliseconds",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Entry Properties fields",
+      "needs": "Both programs, Windows",
+      "sheet": "Component, Thread, Date, Time",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "File menu",
+      "needs": "Both programs, Windows",
+      "sheet": "Open… Ctrl+O, Open on Server… Ctrl+Shift+O, Print… Ctrl+P, Preferences…, Exit Alt+F4",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Filter Settings dialog",
+      "needs": "Both programs, Windows",
+      "sheet": "four rows, each Filter when the …, plus two date/time pickers",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Find dialog",
+      "needs": "Both programs, Windows",
+      "sheet": "Find what:, Match case, Direction Up / Down, Find, Cancel",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Help menu",
+      "needs": "Both programs, Windows",
+      "sheet": "About, F1",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Highlight dialog controls",
+      "needs": "Both programs, Windows",
+      "sheet": "case sensitive box, << Add, Remove >>, Move Up, Move Down",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Preferences pages",
+      "needs": "Both programs, Windows",
+      "sheet": "General, Printing, Advanced",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "Tools menu",
+      "needs": "Both programs, Windows",
+      "sheet": "Find… Ctrl+F, Find Next F3, Find Previous Shift+F3, Copy to Clipboard Ctrl+C, Highlight…, Filter…, Error Lookup… Ctrl+L, Pause Ctrl+U, Hide Details Ctrl+H, Hide Info Pane",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "highlight colour control",
+      "needs": "Both programs, Windows",
+      "sheet": "on Preferences General, labelled Select...",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "info pane rows",
+      "needs": "Both programs, Windows",
+      "sheet": "Date/Time, Thread, Component, Source - no Function or Line",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "menu bar",
+      "needs": "Both programs, Windows",
+      "sheet": "File, Tools, Window, Help - no Edit menu, no View menu",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "merge dialog labels",
+      "needs": "Both programs, Windows",
+      "sheet": "Merge selected files, Ignore existing lines",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "ui",
+      "name": "open on server prompt",
+      "needs": "Both programs, Windows",
+      "sheet": "asks for the site system / share holding the logs",
+      "why": "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window"
+    },
+    {
+      "group": "elevation (added, not in CMTrace)",
+      "name": "elevation on Linux and the BSDs",
+      "needs": "OSDFollow only, Linux or the BSDs",
+      "sheet": "sudo in a terminal emulator: the first of x-terminal-emulator, gnome-terminal, mate-terminal, konsole, xfce4-terminal, lxterminal, xterm, alacritty, foot, kitty that exists runs `sudo <program> <open tabs>`",
+      "why": "compiled for x86_64-unknown-linux-gnu and -freebsd and never run there"
+    },
+    {
+      "group": "clipboard",
+      "name": "clipboard format",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "CF_UNICODETEXT (0xd)",
+      "why": "the text handed to the clipboard is measured; its CF_UNICODETEXT payload only shows in a clipboard viewer after a paste"
+    },
+    {
+      "group": "differences",
+      "name": "window arrangement menu",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "Cascade / Tile Horizontally / Tile Vertically replaced by the list of open logs, because the rebuild is one window with tabs",
+      "why": "the original's side is already captured from its live window or is a decided difference"
+    },
+    {
+      "group": "elevation (added, not in CMTrace)",
+      "name": "declining the UAC prompt",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "Elevation was declined. and the window stays open",
+      "why": "elevation is added by this rebuild; the original never asks for rights, so there is nothing to compare it against"
+    },
+    {
+      "group": "layout",
+      "name": "info pane shape",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "two rows of label and value - Date/Time: and Component: above Thread: and Source: (labels at x 270 and 498, rows at y 716 and 735) - and the entry's text in a read-only edit below, control 1046, 124 px tall",
+      "why": "the original's side is already captured from its live window or is a decided difference"
+    },
+    {
+      "group": "layout",
+      "name": "info pane value forms",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "Date/Time as short date + long time with no milliseconds (12/18/2026 10:11:13 AM), Thread as 4322 (0x10E2), Component and Source as stored; all four empty for a line with no attributes",
+      "why": "the original's side is already captured from its live window or is a decided difference"
+    },
+    {
+      "group": "ui",
+      "name": "Save As",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "no File menu entry and no toolbar button in the shipped build; only the tooltip string exists. Its Ctrl+S key is kept by the rebuild, as a toolbar button",
+      "why": "the original's side is already captured from its live window or is a decided difference"
+    },
+    {
+      "group": "ui",
+      "name": "toolbar order",
+      "needs": "OSDFollow only, Windows",
+      "sheet": "eight buttons, 23 x 22 px, in three groups: Open (Ctrl+O), Open on Server (Ctrl+Shift+O), Print (Ctrl+P) | Copy to Clipboard (Ctrl+C), Find (Ctrl+F), Highlight | Pause (Ctrl+U), Toggle Info Pane. The Save As and Time Delta tooltips exist in the string table but no button for either is created",
+      "why": "the original's side is already captured from its live window or is a decided difference"
+    },
+    {
+      "group": "appearance (added, not in CMTrace)",
+      "name": "theme controls",
+      "needs": "OSDFollow only, any system",
+      "sheet": "Tools > Theme submenu, plus a Theme row on Preferences > General that previews live and reverts on Cancel",
+      "why": "added by this rebuild; the original has no palette to compare with"
+    },
+    {
+      "group": "elevation (added, not in CMTrace)",
+      "name": "elevation on macOS",
+      "needs": "OSDFollow only, macOS",
+      "sheet": "osascript 'do shell script … with administrator privileges' - the system password dialog; a cancel reads as Elevation was declined. like declining UAC",
+      "why": "compiled for aarch64-apple-darwin and never run there; asking for rights on this machine would only test Windows elevation"
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,935 @@
+//! OSDFollow — a free, open-source rebuild of the CMTrace log reader.
+//!
+//! The behaviour comes from the decompiled original (MECHANICS.md); this crate is the UI.
+
+mod check;
+mod dialogs;
+mod elevate;
+mod locale;
+mod parser;
+mod settings;
+mod ui;
+
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use parser::{Entry, Format, LineAccumulator};
+use settings::Settings;
+
+/// The program's own name, in the title bar, the settings folder and the elevated restart.
+pub const NAME: &str = "OSDFollow";
+
+/// One row of the log list: a single line of Courier, like the original.
+pub const ROW_H: f32 = 19.0;
+
+pub struct Source {
+    path: PathBuf,
+    /// Bytes already turned into entries.
+    offset: u64,
+    /// Text after the last newline, waiting for the rest of the line.
+    partial: String,
+    accumulator: LineAccumulator,
+    lines: usize,
+    modified: Option<SystemTime>,
+    /// Entries read but not yet shown, emptied by the viewer each poll.
+    fresh: Vec<Entry>,
+}
+
+impl Default for Source {
+    fn default() -> Self {
+        Self {
+            path: PathBuf::new(),
+            offset: 0,
+            partial: String::new(),
+            accumulator: LineAccumulator::new(),
+            lines: 0,
+            modified: None,
+            fresh: Vec::new(),
+        }
+    }
+}
+
+/// One open log (or merge of logs), shown as a tab.
+#[derive(Default)]
+pub struct Doc {
+    sources: Vec<Source>,
+    entries: Vec<Entry>,
+    /// Index into `entries` of the selected row.
+    selected: Option<usize>,
+    paused: bool,
+    time_delta: bool,
+}
+
+impl Doc {
+    fn title(&self) -> String {
+        if self.sources.is_empty() {
+            return "No log".to_owned();
+        }
+        if self.sources.len() > 1 {
+            return format!("Merged: {} files", self.sources.len());
+        }
+        self.sources[0]
+            .path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| self.sources[0].path.display().to_string())
+    }
+
+    fn empty(&self) -> bool {
+        self.sources.is_empty()
+    }
+
+}
+
+#[derive(PartialEq)]
+pub enum Dialog {
+    None,
+    Highlight,
+    Filter,
+    Find,
+    Preferences,
+    ErrorLookup,
+    About,
+    /// The merge dialog the original shows when a second log is opened into this window.
+    Merge,
+    /// The original's "Open on Server" prompt (0x14005f95a).
+    OpenServer,
+    /// Double-click a row: the original's Entry Properties dialog (0x14005e59e).
+    EntryProperties,
+}
+
+pub struct TraceApp {
+    docs: Vec<Doc>,
+    active: usize,
+    settings: Settings,
+    dialog: Dialog,
+    /// Working copy the dialogs edit; committed to `settings` on OK.
+    draft: Settings,
+    /// Whether this process already has administrator rights.
+    elevated: bool,
+    find_what: String,
+    find_match_case: bool,
+    find_up: bool,
+    status: String,
+    /// The text last put in the window's title bar, so it is only rewritten when it changes.
+    shown_title: String,
+    error: Option<String>,
+    /// Table row to scroll to on the next frame (from Find).
+    jump: Option<usize>,
+    last_poll: Instant,
+    last_check: Instant,
+    ctx: egui::Context,
+    shot_path: Option<PathBuf>,
+    /// The renderer hands the captured frame back from its own thread.
+    shot_slot: Arc<Mutex<Option<egui::ColorImage>>>,
+    shot_frames: u32,
+    err_lookup_code: String,
+    err_lookup_result: Option<String>,
+    /// Highlight dialog working fields.
+    word_edit: String,
+    word_selected: Option<usize>,
+    color_edit: String,
+    /// Files chosen in File > Open that are waiting on the merge dialog.
+    pending: Vec<PathBuf>,
+    /// The merge dialog's "Merge selected files" box.
+    merge_selected: bool,
+    /// The "open a log on another computer" field.
+    server_path: String,
+    /// Preferences dialog: which of its three pages is shown.
+    prefs_tab: usize,
+}
+
+impl TraceApp {
+    fn new(
+        settings: Settings,
+        elevated: bool,
+        ctx: egui::Context,
+        shot_path: Option<PathBuf>,
+    ) -> Self {
+        let find_what = settings.find_text.first().cloned().unwrap_or_default();
+        let draft = settings.clone();
+        let color_edit = settings.highlight_color.clone();
+        Self {
+            docs: vec![Doc::default()],
+            active: 0,
+            last_poll: Instant::now(),
+            last_check: Instant::now(),
+            status: "Open a log file (Ctrl+O)".to_owned(),
+            shown_title: String::new(),
+            settings,
+            draft,
+            elevated,
+            ctx,
+            shot_slot: Arc::new(Mutex::new(None)),
+            shot_path,
+            shot_frames: 0,
+            dialog: Dialog::None,
+            find_what,
+            find_match_case: false,
+            find_up: false,
+            error: None,
+            jump: None,
+            err_lookup_code: String::new(),
+            err_lookup_result: None,
+            word_edit: String::new(),
+            word_selected: None,
+            color_edit,
+            pending: Vec::new(),
+            merge_selected: true,
+            server_path: String::new(),
+            prefs_tab: 0,
+        }
+    }
+
+    /// The window title: our own name, plus the log this tab is following - the original
+    /// keeps the full path there, which is how you tell several windows apart.
+    fn window_title(&self) -> String {
+        let base = if self.elevated {
+            format!("{NAME} (Administrator)")
+        } else {
+            NAME.to_owned()
+        };
+        let doc = self.doc();
+        match doc.sources.len() {
+            0 => base.to_owned(),
+            1 => format!("{base} - [{}]", doc.sources[0].path.display()),
+            n => format!("{base} - [{} files]", n),
+        }
+    }
+
+    fn doc(&self) -> &Doc {
+        &self.docs[self.active]
+    }
+
+    fn doc_mut(&mut self) -> &mut Doc {
+        &mut self.docs[self.active]
+    }
+
+    /// Reads whatever the open files have appended since the last poll.
+    fn follow(&mut self) {
+        let mut added = 0usize;
+        let mut failed = None;
+        {
+            let doc = self.doc_mut();
+            if doc.paused || doc.empty() {
+                return;
+            }
+            for i in 0..doc.sources.len() {
+                match read_more(&mut doc.sources[i]) {
+                    Ok(n) => {
+                        added += n;
+                        doc.entries.append(&mut doc.sources[i].fresh);
+                    }
+                    Err(err) => failed = Some(format!("{}", err)),
+                }
+            }
+        }
+        if added > 0 {
+            let settings = self.settings.clone();
+            for entry in self.doc_mut().entries.iter_mut() {
+                entry.highlighted = settings.matches_highlight(entry);
+            }
+            self.status = format!(
+                "{} added · {} entries",
+                added,
+                self.doc().entries.len()
+            );
+        }
+        if let Some(err) = failed {
+            // "The file %s either does not exist or could not be accessed."
+            self.error = Some(err);
+        }
+    }
+
+    /// Opens logs.
+    ///
+    /// `into_current` merges them with the log this tab already shows instead of starting a
+    /// new one - what the original does when you pick a second file, whose dialog offers
+    /// "Merge selected files" (0x14005e514) and "Ignore existing lines" (0x14005e49c).
+    /// Ignoring existing lines means a file this tab already follows is not read a second
+    /// time; unticked, it is read again from the start and its lines replace the old ones.
+    fn open(&mut self, paths: Vec<PathBuf>, into_current: bool, ignore_existing: bool) {
+        let started = Instant::now();
+        let merge_into = into_current && !self.doc().empty();
+        let known: Vec<String> = if merge_into {
+            self.doc()
+                .sources
+                .iter()
+                .map(|s| s.path.display().to_string())
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        let mut sources = Vec::new();
+        let mut reread: Vec<String> = Vec::new();
+        for path in paths {
+            let shown = path.display().to_string();
+            if known.contains(&shown) {
+                if ignore_existing {
+                    continue;
+                }
+                reread.push(shown);
+            }
+            match Source::load(path) {
+                Ok(source) => sources.push(source),
+                Err(err) => self.error = Some(format!("{}", err)),
+            }
+        }
+        if sources.is_empty() {
+            self.status = "Nothing new to open".to_owned();
+            return;
+        }
+        // The original refused a file whose format differed from the log it was merged into
+        // (reader `sub_140005878`): markup, old format and unrecognised lines do not share a
+        // timestamp, so a mixed list would sort into nonsense.
+        let want = if merge_into {
+            self.doc().sources.first().and_then(Source::format)
+        } else {
+            sources.first().and_then(Source::format)
+        };
+        if let Some(want) = want {
+            let mut kept = Vec::with_capacity(sources.len());
+            for source in sources {
+                if source.format().is_none_or(|got| got == want) {
+                    kept.push(source);
+                } else {
+                    self.error = Some(format!(
+                        "The file {} is not in a supported format for merging.",
+                        source
+                            .path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| source.path.display().to_string())
+                    ));
+                }
+            }
+            sources = kept;
+        }
+        let mut entries = Vec::new();
+        for source in sources.iter_mut() {
+            entries.append(&mut source.fresh);
+        }
+        for source in &sources {
+            let shown = source.path.display().to_string();
+            self.settings.touch_mru(&shown);
+            if let Some(parent) = source.path.parent() {
+                self.settings.last_directory = parent.display().to_string();
+            }
+        }
+        let elapsed = started.elapsed();
+        if merge_into {
+            let doc = self.doc_mut();
+            doc.entries.retain(|e| !reread.contains(&e.source));
+            doc.sources.extend(sources);
+            doc.entries.extend(entries);
+            doc.selected = None;
+        } else {
+            let doc = Doc {
+                sources,
+                entries,
+                ..Default::default()
+            };
+            if self.doc().empty() {
+                self.docs[self.active] = doc;
+            } else {
+                self.docs.push(doc);
+                self.active = self.docs.len() - 1;
+            }
+        }
+        // Read off the running original on 2026-12-18: after a load the newest entry is the
+        // current one - its row is selected and the info pane already shows its Date/Time,
+        // Thread, Component and Source, without a click.
+        self.doc_mut().selected = self.doc().entries.len().checked_sub(1);
+        self.status = format!(
+            "{} entries · Elapsed time is {}",
+            self.doc().entries.len(),
+            elapsed_text(elapsed)
+        );
+    }
+
+    /// File > Open: several files at once ask the merge question, like the original.
+    fn open_picked(&mut self, paths: Vec<PathBuf>) {
+        if paths.len() > 1 {
+            self.pending = paths;
+            self.dialog = Dialog::Merge;
+            return;
+        }
+        self.open(paths, false, false);
+    }
+
+    fn close_tab(&mut self) {
+        if self.docs.len() == 1 {
+            self.docs[0] = Doc::default();
+        } else {
+            self.docs.remove(self.active);
+            self.active = self.active.min(self.docs.len() - 1);
+        }
+        self.status = "Tab closed".to_owned();
+    }
+
+    /// Closes this window and starts a copy with administrator rights. The command the
+    /// original never had: it just failed on logs it was not allowed to read.
+    fn restart_as_admin(&mut self) {
+        if self.elevated {
+            self.status = "OSDFollow is already running as administrator".to_owned();
+            return;
+        }
+        let args = self.resume_args();
+        match elevate::relaunch(&args) {
+            Ok(()) => {
+                self.settings.save();
+                self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(message) => self.status = message,
+        }
+    }
+
+    /// The open files as arguments for a new copy: one `--tab` group per tab, so an
+    /// elevated restart lands on the same logs. `--screenshot` is never repeated.
+    fn resume_args(&self) -> Vec<String> {
+        let mut args = Vec::new();
+        for doc in &self.docs {
+            if doc.sources.is_empty() {
+                continue;
+            }
+            args.push("--tab".to_owned());
+            for source in &doc.sources {
+                args.push(source.path.display().to_string());
+            }
+        }
+        args
+    }
+
+    /// The indexes into `doc.entries` that pass the filter, in file order.
+    fn visible(&self, doc: &Doc) -> Vec<usize> {
+        doc.entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| self.settings.entry_passes(e))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    /// `Copy to Clipboard` (Ctrl+C): the selected row as the original writes it - the shown
+    /// columns tab-separated (`parser::row_text`), not the raw source line. `sub_1400071d8`.
+    fn copy_selection(&mut self) {
+        let shown = self.settings.shown_columns();
+        let text = self
+            .doc()
+            .selected
+            .and_then(|i| self.doc().entries.get(i))
+            .map(|e| crate::parser::row_text(e, &shown))
+            .unwrap_or_default();
+        if !text.is_empty() {
+            self.ctx.copy_text(text);
+        }
+    }
+
+    /// `Copy All to Clipboard` (Ctrl+Shift+C): every row the filter leaves, in file order,
+    /// as `sub_1400071d8` builds it for a multi-row selection.
+    fn copy_all(&mut self) {
+        let shown = self.settings.shown_columns();
+        let doc = self.doc();
+        let rows = self.visible(doc);
+        let text = crate::parser::clipboard_text(
+            rows.iter().map(|i| &doc.entries[*i]),
+            &shown,
+        );
+        if !text.is_empty() {
+            self.ctx.copy_text(text);
+            self.status = format!("{} entries copied to the clipboard", rows.len());
+        }
+    }
+
+    /// Find next (F3) and find previous (Shift+F3) inside the visible rows.
+    fn find(&mut self, forward: bool) {
+        if self.find_what.is_empty() {
+            self.dialog = Dialog::Find;
+            return;
+        }
+        let doc = self.doc();
+        let visible = self.visible(doc);
+        if visible.is_empty() {
+            self.status = "No matches found".to_owned();
+            return;
+        }
+        let needle = self.find_what.clone();
+        let case = self.find_match_case;
+        let matched = |entry: &Entry| {
+            if case {
+                entry.raw.contains(&needle)
+            } else {
+                entry
+                    .raw
+                    .to_lowercase()
+                    .contains(&needle.to_lowercase())
+            }
+        };
+        let from = doc.selected.unwrap_or(usize::MAX);
+        let pos = visible.iter().take_while(|i| **i != from).count();
+        let len = visible.len();
+        // The original wraps around and can search upwards.
+        for step in 1..=len {
+            let idx = if forward {
+                (pos + step) % len
+            } else {
+                (pos + len - step) % len
+            };
+            let row = visible[idx];
+            if matched(&doc.entries[row]) {
+                self.doc_mut().selected = Some(row);
+                self.jump = Some(idx);
+                self.status = format!("Match at entry {}", row + 1);
+                self.remember_find();
+                return;
+            }
+        }
+        self.status = "No matches found".to_owned();
+    }
+
+    fn remember_find(&mut self) {
+        if self.find_what.is_empty() {
+            return;
+        }
+        self.settings.find_text.retain(|t| t != &self.find_what);
+        self.settings.find_text.insert(0, self.find_what.clone());
+        self.settings.find_text.truncate(8);
+    }
+
+    fn save_as(&self, path: &Path) -> std::io::Result<()> {
+        let text = self
+            .doc()
+            .entries
+            .iter()
+            .map(|e| e.raw.as_str())
+            .collect::<Vec<_>>()
+            .join("\r\n");
+        std::fs::write(path, text)
+    }
+
+    /// The original sent the log to a printer (`sub_1400038d8`); a printable page in a file
+    /// is the portable form. It keeps the original's column set (the PrintColumn number),
+    /// its Courier New 10 pt and its ` | ` separator (0x140035440).
+    fn export_html(&self, path: &Path) -> std::io::Result<()> {
+        let doc = self.doc();
+        let rows = self.visible(doc);
+        let landscape = self.settings.print_orientation == "landscape";
+        let count = crate::dialogs::print_columns(&self.settings);
+        let mut out = String::new();
+        out.push_str("<!doctype html><meta charset=\"utf-8\"><title>");
+        out.push_str(&html_escape(&doc.title()));
+        out.push_str("</title><style>body{font-family:'Courier New',monospace;font-size:10pt;margin:12mm}");
+        out.push_str("table{border-collapse:collapse;width:100%}td{vertical-align:top;padding:0 4pt;white-space:pre-wrap}");
+        out.push_str("thead th{text-align:left;border-bottom:1px solid #000}");
+        out.push_str("@media print{thead{display:table-header-group}@page{size:A4 ");
+        out.push_str(if landscape { "landscape" } else { "portrait" });
+        out.push_str("}}</style><table><thead><tr>");
+        for name in &settings::COLUMNS[..count] {
+            out.push_str(&format!("<th>{name}</th>"));
+        }
+        out.push_str("</tr></thead><tbody>");
+        for row in rows {
+            let e = &doc.entries[row];
+            let style = match self.settings.row_colors(e, false) {
+                Some((bg, fg)) => format!(
+                    " style=\"background:#{:02X}{:02X}{:02X};color:#{:02X}{:02X}{:02X}\"",
+                    bg.r(),
+                    bg.g(),
+                    bg.b(),
+                    fg.r(),
+                    fg.g(),
+                    fg.b()
+                ),
+                None => String::new(),
+            };
+            out.push_str("<tr>");
+            let cells = [
+                e.text.clone(),
+                e.component.clone(),
+                e.date_time_display(),
+                e.export_thread(),
+            ];
+            for cell in &cells[..count] {
+                out.push_str(&format!("<td{style}>{}</td>", html_escape(cell)));
+            }
+            out.push_str("</tr>");
+        }
+        out.push_str("</tbody></table>");
+        std::fs::write(path, out)
+    }
+}
+
+impl Source {
+    /// The format this file's first line fixed for it, once it has read a line.
+    fn format(&self) -> Option<Format> {
+        self.accumulator.format()
+    }
+
+    fn load(path: PathBuf) -> std::io::Result<Self> {
+        let mut source = Source {
+            path,
+            ..Default::default()
+        };
+        read_more(&mut source)?;
+        Ok(source)
+    }
+}
+
+/// Reads the bytes a file has grown by and turns them into entries in `source.fresh`.
+fn read_more(source: &mut Source) -> std::io::Result<usize> {
+    let mut file = std::fs::File::open(&source.path)?;
+    let meta = file.metadata()?;
+    // A smaller file means it was replaced or truncated: read it again from the start.
+    if meta.len() < source.offset {
+        source.offset = 0;
+        source.partial.clear();
+        source.accumulator = LineAccumulator::new();
+    }
+    let first = source.offset == 0;
+    if meta.len() == source.offset {
+        source.modified = meta.modified().ok();
+        // A file that stops growing with an unterminated entry still shows what it has.
+        // shortcut: a writer pausing mid-entry across one poll flushes that entry early.
+        if let Some(entry) = source.accumulator.finish() {
+            source.fresh.push(entry);
+            return Ok(1);
+        }
+        return Ok(0);
+    }
+    file.seek(SeekFrom::Start(source.offset))?;
+    let mut bytes = Vec::with_capacity((meta.len() - source.offset) as usize);
+    file.read_to_end(&mut bytes)?;
+    source.offset += bytes.len() as u64;
+    source.modified = meta.modified().ok();
+
+    let mut text = decode(&bytes, first);
+    if !source.partial.is_empty() {
+        text.insert_str(0, &std::mem::take(&mut source.partial));
+    }
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    source.partial = lines.pop().unwrap_or_default().to_owned();
+    let mut added = 0;
+    for line in lines {
+        source.lines += 1;
+        if let Some(entry) = source.accumulator.push(line.trim_end_matches('\r'), source.lines) {
+            source.fresh.push(entry);
+            added += 1;
+        }
+    }
+    Ok(added)
+}
+
+/// The original reads ANSI and Unicode logs; lossy UTF-8 plus UTF-16LE covers both.
+fn decode(bytes: &[u8], at_start: bool) -> String {
+    if at_start && bytes.starts_with(&[0xFF, 0xFE]) {
+        let units: Vec<u16> = bytes[2..]
+            .chunks(2)
+            .filter_map(|c| c.try_into().ok().map(u16::from_le_bytes))
+            .collect();
+        return String::from_utf16_lossy(&units);
+    }
+    if at_start && bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(&bytes[3..]).into_owned();
+    }
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// "Elapsed time is %luh %lum %lus %lums (%lu.%03lu seconds)" — string 0x14005fa9e.
+fn elapsed_text(d: Duration) -> String {
+    let ms = d.as_millis() as u64;
+    format!(
+        "{}h {}m {}s {}ms ({}.{:03} seconds)",
+        ms / 3_600_000,
+        ms / 60_000 % 60,
+        ms / 1000 % 60,
+        ms % 1000,
+        ms / 1000,
+        ms % 1000
+    )
+}
+
+/// The original used Courier New; use it where installed, else egui's own monospace.
+/// Returns the file that was loaded, so `--mechanics-check` can report which font the log
+/// rows are actually drawn with.
+fn install_font(ctx: &egui::Context) -> Option<&'static str> {
+    let mut fonts = egui::FontDefinitions::default();
+    let mut loaded = None;
+    for path in [
+        "C:\\Windows\\Fonts\\cour.ttf",
+        "C:\\Windows\\Fonts\\Courier New.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+        "/Library/Fonts/Courier New.ttf",
+        "/System/Library/Fonts/Menlo.ttc",
+    ] {
+        if let Ok(bytes) = std::fs::read(path) {
+            fonts
+                .font_data
+                .insert("log".to_owned(), egui::FontData::from_owned(bytes).into());
+            fonts
+                .families
+                .entry(egui::FontFamily::Monospace)
+                .or_default()
+                .insert(0, "log".to_owned());
+            loaded = Some(path);
+            break;
+        }
+    }
+    ctx.set_fonts(fonts);
+    loaded
+}
+
+/// Installs both palettes once. egui keeps a style per theme and picks the live one from
+/// the theme preference, so switching is one call and the widgets never rebuild.
+fn install_palettes(ctx: &egui::Context) {
+    ctx.set_visuals_of(egui::Theme::Light, palette(false));
+    ctx.set_visuals_of(egui::Theme::Dark, palette(true));
+}
+
+/// The original is a plain Win32 program: grey menus and toolbar (COLOR_BTNFACE), a white
+/// log list (COLOR_WINDOW) with black text (COLOR_WINDOWTEXT), blue selection
+/// (COLOR_HIGHLIGHT), square corners. `Light` is those colours; `Dark` keeps the same roles
+/// and shapes in dark values, which the original - a 2003 Win32 app - never had.
+fn palette(dark: bool) -> egui::Visuals {
+    let mut v = if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    let grey = |n: u8| egui::Color32::from_rgb(n, n, n);
+    // #2D2D30: the dark grey the sheet records, one step blue-ward of plain 45.
+    let face = if dark {
+        egui::Color32::from_rgb(45, 45, 48)
+    } else {
+        grey(240)
+    };
+    v.panel_fill = face;
+    v.window_fill = face;
+    v.faint_bg_color = grey(if dark { 37 } else { 225 });
+    // The log list and every typed field sit on this: COLOR_WINDOW, near-black in Dark.
+    v.extreme_bg_color = if dark { grey(24) } else { egui::Color32::WHITE };
+    v.hyperlink_color = if dark {
+        egui::Color32::from_rgb(96, 169, 232)
+    } else {
+        egui::Color32::from_rgb(0, 102, 204)
+    };
+    v.selection.bg_fill = egui::Color32::from_rgb(0, 120, 215);
+    v.selection.stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
+    v.window_corner_radius = 0.0.into();
+    let text = if dark { grey(230) } else { egui::Color32::BLACK };
+    for widget in [
+        &mut v.widgets.noninteractive,
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
+        widget.corner_radius = 0.0.into();
+        widget.bg_fill = face;
+        widget.bg_stroke.color = grey(if dark { 82 } else { 160 });
+        widget.fg_stroke.color = text;
+    }
+    v.widgets.inactive.weak_bg_fill = face;
+    v.widgets.hovered.weak_bg_fill = if dark {
+        egui::Color32::from_rgb(62, 66, 72)
+    } else {
+        egui::Color32::from_rgb(229, 241, 251)
+    };
+    v.widgets.active.weak_bg_fill = if dark {
+        egui::Color32::from_rgb(44, 86, 134)
+    } else {
+        egui::Color32::from_rgb(204, 228, 247)
+    };
+    v.widgets.noninteractive.bg_stroke.color = grey(if dark { 90 } else { 170 });
+    v
+}
+
+/// Applies the theme choice. Called every frame, so `Follow OS` keeps up with the system
+/// without watching for a theme event; a change asks for one more frame to draw the new one.
+fn apply_theme(ctx: &egui::Context, theme: settings::Theme) {
+    let want = theme.resolve(system_theme(ctx));
+    if ctx.theme() != want {
+        ctx.set_theme(want);
+        ctx.request_repaint();
+    }
+}
+
+/// What the desktop reports as its own theme. Windows and macOS hand it over live; on the
+/// other systems the window layer never reports one, so the desktop's setting is asked once
+/// and kept, and nothing is reported at all when there is no way to ask.
+fn system_theme(ctx: &egui::Context) -> Option<egui::Theme> {
+    ctx.system_theme().or_else(|| {
+        locale::desktop_prefers_dark()
+            .map(|dark| if dark { egui::Theme::Dark } else { egui::Theme::Light })
+    })
+}
+
+fn main() -> eframe::Result {
+    let mut shot_path: Option<PathBuf> = None;
+    // One entry per tab; `--tab` starts a new one.
+    let mut tabs: Vec<Vec<PathBuf>> = Vec::new();
+    // `--dialog <name>` opens one dialog on start, so a dialog can be shown and pictured.
+    let mut dialog: Option<String> = None;
+    // `--theme dark|light|system` picks the palette for this run only.
+    let mut theme: Option<settings::Theme> = None;
+    let mut args = std::env::args().skip(1);
+    // `--mechanics-check <out.json>` measures the running rules against app/mechanics.json and
+    // exits; `--pixels theme=file.png` adds colour measurements taken from a screenshot.
+    let mut check_out: Option<PathBuf> = None;
+    let mut shots: Vec<(String, PathBuf)> = Vec::new();
+    while let Some(arg) = args.next() {
+        if arg == "--screenshot" {
+            shot_path = args.next().map(PathBuf::from);
+        } else if arg == "--mechanics-check" {
+            check_out = args.next().map(PathBuf::from);
+        } else if arg == "--pixels" {
+            if let Some(value) = args.next() {
+                let (theme, path) = match value.split_once('=') {
+                    Some((theme, path)) => (theme.to_owned(), path.to_owned()),
+                    None => ("light".to_owned(), value),
+                };
+                shots.push((theme, PathBuf::from(path)));
+            }
+        } else if arg == "--dialog" {
+            dialog = args.next();
+        } else if arg == "--theme" {
+            theme = match args.next().as_deref() {
+                Some("dark") => Some(settings::Theme::Dark),
+                Some("light") => Some(settings::Theme::Light),
+                Some("system") => Some(settings::Theme::System),
+                _ => None,
+            };
+        } else if arg == "--tab" {
+            tabs.push(Vec::new());
+        } else if !arg.starts_with('-') {
+            if tabs.is_empty() {
+                tabs.push(Vec::new());
+            }
+            tabs.last_mut().unwrap().push(PathBuf::from(arg));
+        }
+    }
+
+    // Measuring the rules needs no window at all, so it runs and exits before one is made.
+    if let Some(out) = check_out {
+        std::process::exit(check::run(&out, &shots));
+    }
+
+    // The Date/Time column asks the system for its formats; on unix that means adopting the
+    // desktop's locale before the first row is drawn.
+    locale::init();
+
+    let elevated = elevate::is_elevated();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1160.0, 720.0])
+        .with_min_inner_size([620.0, 300.0])
+        .with_title(if elevated {
+            // Windows programs conventionally mark an elevated window.
+            format!("{NAME} (Administrator)")
+        } else {
+            NAME.to_owned()
+        });
+    if shot_path.is_some() {
+        // A screenshot run must not steal the screen from the user.
+        viewport = viewport
+            .with_active(false)
+            .with_window_level(egui::WindowLevel::AlwaysOnBottom);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        ..Default::default()
+    };
+
+    let args = MoveArgs {
+        shot_path,
+        opens: tabs,
+        dialog,
+        theme,
+    };
+    eframe::run_native(
+        "osdfollow",
+        options,
+        Box::new(move |cc| {
+            install_font(&cc.egui_ctx);
+            install_palettes(&cc.egui_ctx);
+            let mut settings = Settings::load();
+            // `--theme` overrides the saved choice without rewriting it, so either palette
+            // can be started directly - including from Craft Anything's screenshot runs.
+            if let Some(theme) = args.theme {
+                settings.theme = theme;
+            }
+            let mut app = TraceApp::new(settings, elevated, cc.egui_ctx.clone(), args.shot_path);
+            let mut opened = false;
+            for tab in args.opens {
+                if !tab.is_empty() {
+                    // Several files in one group arrive already merged.
+                    app.open(tab, false, false);
+                    opened = true;
+                }
+            }
+            if !opened {
+                if let Some(path) = sample_log() {
+                    // So the window is never empty on a first run.
+                    app.open(vec![path], false, false);
+                }
+            }
+            app.draft = app.settings.clone();
+            // Show one dialog from the command line, so its page can be checked like the
+            // window itself. `--dialog entry` needs a selected row, `--dialog merge` files.
+            match args.dialog.as_deref() {
+                Some("highlight") => app.dialog = Dialog::Highlight,
+                Some("filter") => app.dialog = Dialog::Filter,
+                Some("find") => app.dialog = Dialog::Find,
+                Some("preferences") => app.dialog = Dialog::Preferences,
+                Some("printing") => {
+                    app.dialog = Dialog::Preferences;
+                    app.prefs_tab = 1;
+                }
+                Some("advanced") => {
+                    app.dialog = Dialog::Preferences;
+                    app.prefs_tab = 2;
+                }
+                Some("lookup") => app.dialog = Dialog::ErrorLookup,
+                Some("about") => app.dialog = Dialog::About,
+                Some("entry") => {
+                    app.doc_mut().selected = Some(0);
+                    app.dialog = Dialog::EntryProperties;
+                }
+                Some("merge") => {
+                    app.pending = vec![PathBuf::from("a.log"), PathBuf::from("b.log")];
+                    app.dialog = Dialog::Merge;
+                }
+                Some("server") => app.dialog = Dialog::OpenServer,
+                _ => {}
+            }
+            Ok(Box::new(app))
+        }),
+    )
+}
+
+struct MoveArgs {
+    shot_path: Option<PathBuf>,
+    opens: Vec<Vec<PathBuf>>,
+    dialog: Option<String>,
+    theme: Option<settings::Theme>,
+}
+
+/// A short sample log written into the settings directory on first run.
+fn sample_log() -> Option<PathBuf> {
+    let path = settings::config_dir().join("sample.log");
+    if path.exists() {
+        return Some(path);
+    }
+    std::fs::create_dir_all(path.parent()?).ok()?;
+    let text = include_str!("../sample.log");
+    std::fs::write(&path, text).ok()?;
+    Some(path)
+}

@@ -1,0 +1,15 @@
+{
+  "id": "unk_a8e253644e654d39",
+  "revision": 2,
+  "question": "Where did the person's earlier theme picker sit, and which mode was its default? This rebuild puts it on Tools > Theme and on Preferences > General, defaulting to Light.",
+  "severity": "low",
+  "domain": "appearance",
+  "status": "resolved",
+  "probes": [
+    "Ask the person whether Tools > Theme and the Preferences row are where they want it, and which mode they used most",
+    "Ask for a screenshot of the earlier build's window"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "The person answered on 2026-12-18: this rebuild's placement - Tools > Theme and Preferences > General, defaulting to Light - is fine, they like it there. Where their own earlier rebuild kept its picker no longer affects this program, so nothing changed in code; settings.rs still defaults to Theme::Light."
+}

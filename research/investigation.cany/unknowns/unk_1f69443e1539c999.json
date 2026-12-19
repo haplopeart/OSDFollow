@@ -1,0 +1,15 @@
+{
+  "id": "unk_1f69443e1539c999",
+  "revision": 2,
+  "question": "Does Follow OS re-colour a running window when the OS theme changes, on Windows, macOS and a Linux desktop?",
+  "severity": "low",
+  "domain": "appearance",
+  "status": "resolved",
+  "probes": [
+    "Start OSDFollow, choose Follow OS, switch Windows to dark mode and watch the window",
+    "Repeat on macOS System Settings > Appearance and on a GNOME desktop"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Settled statically from the libraries this build compiles against on 2026-12-18 (no ledger evidence exists for third-party source; paths and lines cited): winit 0.30.13 emits WindowEvent::ThemeChanged from WM_SETTINGCHANGE on Windows (src/platform_impl/windows/event_loop.rs:2423-2437) and from the effectiveAppearance KVO observer on macOS (src/platform_impl/macos/window_delegate.rs:477); egui-winit 0.38.1 forwards it into egui_input.system_theme and requests a repaint (src/lib.rs:512-515). apply_theme in main.rs re-reads it every frame, so Follow OS follows a live theme switch on Windows and macOS. No other winit backend emits ThemeChanged, so on Linux and the BSDs the value stays None; this turn added locale.rs desktop_prefers_dark(), which asks gsettings org.gnome.desktop.interface color-scheme once at start-up (GNOME, KDE) and keeps the answer - correct palette from the first frame, but a live switch there needs a restart, and a desktop without gsettings keeps Light. Still not exercised on real hardware: those paths are compiled for x86_64-unknown-linux-gnu, x86_64-unknown-freebsd and aarch64-apple-darwin (cargo check passes for all three) and only the pure answer-parsing function has a unit test."
+}

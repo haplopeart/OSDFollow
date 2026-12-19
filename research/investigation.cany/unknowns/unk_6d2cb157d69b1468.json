@@ -1,0 +1,17 @@
+{
+  "id": "unk_6d2cb157d69b1468",
+  "revision": 2,
+  "question": "What does the status bar show while a log is loaded (counts? path?)?",
+  "severity": "low",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "decompile the status-bar setter (msctls_statusbar32 creation at 0x140035cd0) and its SB_SETTEXT calls"
+  ],
+  "evidence_for": [
+    "ev_1a8959f42bd6eabacd0509934c00f17b287de0c82ca9582d5ae081637548585f",
+    "ev_ba7b4481db5214c70764becb6126066449079a041fbf0353c626f2b3b78dd15f"
+  ],
+  "evidence_against": [],
+  "resolution": "Settled by reading the .rsrc strings in order and the frame-setup function: 'lines loaded' belongs to the Preferences dialog ('Force display to refresh after every' 0x14005ed24 + edit + 'lines loaded' 0x14005edac), not the status bar. The status bar (msctls_statusbar32, id 0x65) is created as one empty pane in sub_14000dafc at 0x14000de9e and no SB_SETTEXT call exists in the image (all 0x408 immediates are dialog control ids), so the original shows no evidenced text there; the rebuild's '<status> - showing X of Y' line is its own. Limitation: text built at run time would not appear in a static scan."
+}

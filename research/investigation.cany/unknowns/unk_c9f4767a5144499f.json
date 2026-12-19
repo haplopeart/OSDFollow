@@ -1,0 +1,15 @@
+{
+  "id": "unk_c9f4767a5144499f",
+  "revision": 2,
+  "question": "Where did the earlier rebuild's Dark / Light / Follow OS controls live, and which mode was its default? The person remembers having them and missing them in this version.",
+  "severity": "low",
+  "domain": "appearance",
+  "status": "resolved",
+  "probes": [
+    "ask the person to point at a screenshot of their earlier build showing the menu or dialog the choice sat in",
+    "inspect an older OSDFollow/trace_log_viewer executable if a copy still exists on disk (its strings would name the menu item)"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Duplicate entry: the same question is kept open once under a single id (see the other appearance unknown), with its probes."
+}

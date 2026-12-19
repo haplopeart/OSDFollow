@@ -1,0 +1,15 @@
+{
+  "id": "unk_ba59b1dc1ff0b12b",
+  "revision": 2,
+  "question": "What exact options do the Filter dialog's clause dropdowns offer (Entry Text / Component / Thread / Time)?",
+  "severity": "medium",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "dump the filter dialog template and combobox items in .rsrc around 0x14005e14e",
+    "decompile the filter dialog proc that fills the combos (search for FilterTextClause setter)"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Settled by string search: the clause items live at 0x140060052-0x1400600d2 and read 'is equal to', 'is not equal to', 'contains', 'does not contain', 'is before', 'is after'. The rebuild's Filter dialog offers exactly these six per row."
+}

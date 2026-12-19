@@ -1,2 +1,16 @@
 /target
-/_workbench/
+
+# Working notes from the reverse-engineering pass are kept on disk but only the analysis is
+# published. The raw Ghidra pseudocode dumps of the Microsoft binary stay out of the repository:
+# MECHANICS.md cites the address or instruction for every rule, which is the part worth reading.
+/research/investigation.cany/evidence/
+/research/investigation.cany/journal/
+
+# Craft Anything run state: delivery queue, event feed, usage counters, build log, target triage.
+/research/inbox/
+/research/capture/
+/research/pinned/
+/research/reference/
+/research/feed.json
+/research/usage.json
+/research/build-activity.log

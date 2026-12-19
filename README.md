@@ -49,6 +49,16 @@ Section 10 of MECHANICS.md covers the deliberate differences: settings in a JSON
 the registry, Date/Time taken from the running system, and a Time filter that accepts a bare
 `HH:MM:SS` as a time of day.
 
+## Origin
+
+The brief was: recreate Microsoft's CMTrace as a free open-source program in Rust, portable in the
+end to Linux and macOS and possibly the BSDs. The rules came from the shipped binary; the working
+notes from that pass are under [research/](research/), which also says what was deliberately left
+out of the repository and why.
+
+CMTrace is a Microsoft product. This project is not affiliated with or endorsed by Microsoft and
+ships no Microsoft code and no Microsoft binary.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

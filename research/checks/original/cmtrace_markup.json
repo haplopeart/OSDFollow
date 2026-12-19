@@ -1,0 +1,713 @@
+{
+  "nodes": [
+    {
+      "class": "SmsTraceWindow",
+      "depth": 0,
+      "frame": {
+        "h": 729,
+        "w": 1376,
+        "x": 78,
+        "y": 78
+      },
+      "role": "Window",
+      "title": "Configuration Manager Trace Log Tool - [C:\\Users\\<user>\\OneDrive\\Documents\\Craft Anything\\deploymentworkbench\\checks\\original\\markup_last.log]"
+    },
+    {
+      "class": "ReBarWindow32",
+      "depth": 1,
+      "frame": {
+        "h": 26,
+        "w": 1360,
+        "x": 86,
+        "y": 131
+      },
+      "role": "Pane"
+    },
+    {
+      "class": "ToolbarWindow32",
+      "depth": 2,
+      "frame": {
+        "h": 22,
+        "w": 1349,
+        "x": 97,
+        "y": 133
+      },
+      "identifier": "100",
+      "role": "ToolBar"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 97,
+        "y": 133
+      },
+      "identifier": "Item 40001",
+      "role": "Button",
+      "title": "Open (Ctrl+O)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 120,
+        "y": 133
+      },
+      "identifier": "Item 40016",
+      "role": "Button",
+      "title": "Open on Server (Ctrl+Shift+O)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 143,
+        "y": 133
+      },
+      "identifier": "Item 40012",
+      "role": "Button",
+      "title": "Print (Ctrl+P)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 174,
+        "y": 133
+      },
+      "identifier": "Item 40003",
+      "role": "Button",
+      "title": "Copy to Clipboard (Ctrl+C)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 197,
+        "y": 133
+      },
+      "identifier": "Item 40011",
+      "role": "Button",
+      "title": "Find (Ctrl+F)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 220,
+        "y": 133
+      },
+      "identifier": "Item 40010",
+      "role": "Button",
+      "title": "Highlight"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 251,
+        "y": 133
+      },
+      "identifier": "Item 40013",
+      "role": "Button",
+      "title": "Pause (Ctrl+U)"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 23,
+        "x": 274,
+        "y": 133
+      },
+      "identifier": "Item 40021",
+      "role": "Button",
+      "title": "Toggle Info Pane"
+    },
+    {
+      "class": "msctls_statusbar32",
+      "depth": 1,
+      "frame": {
+        "h": 23,
+        "w": 1360,
+        "x": 86,
+        "y": 776
+      },
+      "identifier": "StatusBar",
+      "role": "StatusBar",
+      "title": "Elapsed time is 0h 0m 1s 377ms (1.377 seconds)"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 21,
+        "w": 1344,
+        "x": 86,
+        "y": 778
+      },
+      "identifier": "StatusBar.Pane0",
+      "role": "Edit",
+      "title": "Elapsed time is 0h 0m 1s 377ms (1.377 seconds)",
+      "value": "Elapsed time is 0h 0m 1s 377ms (1.377 seconds)"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 16,
+        "w": 16,
+        "x": 1430,
+        "y": 783
+      },
+      "identifier": "StatusBar.Grip",
+      "role": "Custom"
+    },
+    {
+      "class": "MDIClient",
+      "depth": 1,
+      "frame": {
+        "h": 619,
+        "w": 1360,
+        "x": 86,
+        "y": 157
+      },
+      "identifier": "102",
+      "role": "Pane",
+      "title": "Workspace"
+    },
+    {
+      "class": "SmsTraceChild",
+      "depth": 2,
+      "frame": {
+        "h": 658,
+        "w": 1376,
+        "x": 78,
+        "y": 126
+      },
+      "identifier": "200",
+      "role": "Window",
+      "title": "C:\\Users\\<user>\\OneDrive\\Documents\\Craft Anything\\deploymentworkbench\\checks\\original\\markup_last.log"
+    },
+    {
+      "class": "SysHeader32",
+      "depth": 3,
+      "frame": {
+        "h": 24,
+        "w": 1356,
+        "x": 88,
+        "y": 159
+      },
+      "identifier": "Header",
+      "role": "Header",
+      "title": "Header"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 24,
+        "w": 981,
+        "x": 88,
+        "y": 159
+      },
+      "identifier": "HeaderItem 0",
+      "role": "HeaderItem",
+      "title": "Log Text"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 24,
+        "w": 134,
+        "x": 1085,
+        "y": 159
+      },
+      "identifier": "HeaderItem 1",
+      "role": "HeaderItem",
+      "title": "Component"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 24,
+        "w": 104,
+        "x": 1235,
+        "y": 159
+      },
+      "identifier": "HeaderItem 2",
+      "role": "HeaderItem",
+      "title": "Date/Time"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 24,
+        "w": 64,
+        "x": 1355,
+        "y": 159
+      },
+      "identifier": "HeaderItem 3",
+      "role": "HeaderItem",
+      "title": "Thread"
+    },
+    {
+      "class": "SysListView32",
+      "depth": 3,
+      "frame": {
+        "h": 422,
+        "w": 1356,
+        "x": 88,
+        "y": 183
+      },
+      "identifier": "100",
+      "role": "DataGrid"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 19,
+        "w": 1339,
+        "x": 88,
+        "y": 183
+      },
+      "role": "DataItem"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 47,
+        "x": 92,
+        "y": 183
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 150,
+        "x": 1077,
+        "y": 183
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 120,
+        "x": 1227,
+        "y": 183
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 80,
+        "x": 1347,
+        "y": 183
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 4,
+      "frame": {
+        "h": 19,
+        "w": 1339,
+        "x": 88,
+        "y": 202
+      },
+      "role": "DataItem"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 47,
+        "x": 92,
+        "y": 202
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 150,
+        "x": 1077,
+        "y": 202
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 120,
+        "x": 1227,
+        "y": 202
+      },
+      "role": "Text"
+    },
+    {
+      "depth": 5,
+      "frame": {
+        "h": 19,
+        "w": 80,
+        "x": 1347,
+        "y": 202
+      },
+      "role": "Text"
+    },
+    {
+      "class": "Edit",
+      "depth": 3,
+      "frame": {
+        "h": 124,
+        "w": 1356,
+        "x": 88,
+        "y": 651
+      },
+      "identifier": "1046",
+      "role": "Document",
+      "title": "second markup line says failed"
+    },
+    {
+      "depth": 4,
+      "enabled": false,
+      "frame": {
+        "h": 120,
+        "w": 17,
+        "x": 1425,
+        "y": 653
+      },
+      "identifier": "Vertical ScrollBar",
+      "role": "ScrollBar",
+      "title": "Vertical Scroll Bar"
+    },
+    {
+      "depth": 5,
+      "enabled": false,
+      "frame": {
+        "h": 17,
+        "w": 17,
+        "x": 1425,
+        "y": 653
+      },
+      "identifier": "SmallDecrement",
+      "role": "Button",
+      "title": "Back by small amount"
+    },
+    {
+      "depth": 5,
+      "enabled": false,
+      "frame": {
+        "h": 17,
+        "w": 17,
+        "x": 1425,
+        "y": 756
+      },
+      "identifier": "SmallIncrement",
+      "role": "Button",
+      "title": "Forward by small amount"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 81,
+        "x": 91,
+        "y": 612
+      },
+      "role": "Text",
+      "title": "Date/Time:"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 81,
+        "x": 91,
+        "y": 631
+      },
+      "role": "Text",
+      "title": "Thread:"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 135,
+        "x": 166,
+        "y": 612
+      },
+      "identifier": "1041",
+      "role": "Text",
+      "title": "12/18/2026 10:11:13 AM"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 135,
+        "x": 166,
+        "y": 631
+      },
+      "identifier": "1042",
+      "role": "Text",
+      "title": "4322 (0x10E2)"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 90,
+        "x": 304,
+        "y": 612
+      },
+      "role": "Text",
+      "title": "Component:"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 186,
+        "x": 394,
+        "y": 612
+      },
+      "identifier": "1043",
+      "role": "Text",
+      "title": "ProbeComp"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 90,
+        "x": 304,
+        "y": 631
+      },
+      "role": "Text",
+      "title": "Source:"
+    },
+    {
+      "class": "Static",
+      "depth": 3,
+      "frame": {
+        "h": 20,
+        "w": 186,
+        "x": 394,
+        "y": 631
+      },
+      "identifier": "1045",
+      "role": "Text",
+      "title": "probe.vbs:8"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 23,
+        "w": 1360,
+        "x": 86,
+        "y": 134
+      },
+      "identifier": "TitleBar",
+      "role": "TitleBar",
+      "title": "C:\\Users\\<user>\\OneDrive\\Documents\\Craft Anything\\deploymentworkbench\\checks\\original\\markup_last.log"
+    },
+    {
+      "depth": 1,
+      "frame": {
+        "h": 23,
+        "w": 1360,
+        "x": 86,
+        "y": 86
+      },
+      "identifier": "TitleBar",
+      "role": "TitleBar",
+      "title": "Configuration Manager Trace Log Tool - [C:\\Users\\<user>\\OneDrive\\Documents\\Craft Anything\\deploymentworkbench\\checks\\original\\markup_last.log]"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 22,
+        "w": 22,
+        "x": 86,
+        "y": 86
+      },
+      "identifier": "SystemMenuBar",
+      "role": "MenuBar",
+      "title": "System Menu Bar"
+    },
+    {
+      "depth": 3,
+      "frame": {
+        "h": 22,
+        "w": 22,
+        "x": 86,
+        "y": 86
+      },
+      "identifier": "Item 1",
+      "role": "MenuItem",
+      "title": "System"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 30,
+        "w": 47,
+        "x": 1307,
+        "y": 79
+      },
+      "identifier": "Minimize",
+      "role": "Button",
+      "title": "Minimize"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 30,
+        "w": 46,
+        "x": 1354,
+        "y": 79
+      },
+      "identifier": "Maximize",
+      "role": "Button",
+      "title": "Maximize"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 30,
+        "w": 47,
+        "x": 1400,
+        "y": 79
+      },
+      "identifier": "Close",
+      "role": "Button",
+      "title": "Close"
+    },
+    {
+      "depth": 1,
+      "frame": {
+        "h": 19,
+        "w": 1360,
+        "x": 86,
+        "y": 109
+      },
+      "identifier": "MenuBar",
+      "role": "MenuBar",
+      "title": "Application"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 23,
+        "x": 86,
+        "y": 109
+      },
+      "identifier": "Item 1",
+      "role": "MenuItem"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 32,
+        "x": 109,
+        "y": 109
+      },
+      "identifier": "Item 2",
+      "role": "MenuItem",
+      "title": "File"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 42,
+        "x": 141,
+        "y": 109
+      },
+      "identifier": "Item 3",
+      "role": "MenuItem",
+      "title": "Tools"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 58,
+        "x": 183,
+        "y": 109
+      },
+      "identifier": "Item 4",
+      "role": "MenuItem",
+      "title": "Window"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 39,
+        "x": 241,
+        "y": 109
+      },
+      "identifier": "Item 5",
+      "role": "MenuItem",
+      "title": "Help"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 19,
+        "x": 1389,
+        "y": 109
+      },
+      "identifier": "Item 61472",
+      "role": "MenuItem"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 19,
+        "x": 1408,
+        "y": 109
+      },
+      "identifier": "Item 61728",
+      "role": "MenuItem"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 19,
+        "w": 19,
+        "x": 1427,
+        "y": 109
+      },
+      "identifier": "Item 61536",
+      "role": "MenuItem"
+    }
+  ],
+  "truncated": false,
+  "windows": 1
+}

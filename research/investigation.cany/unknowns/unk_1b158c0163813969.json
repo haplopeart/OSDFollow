@@ -1,0 +1,16 @@
+{
+  "id": "unk_1b158c0163813969",
+  "revision": 3,
+  "question": "Which third timestamp flavour does the format '%s %s %hu %hu:%hu:%hu.%hu %hu %[a-zA-Z ]' (0x140035120) parse?",
+  "severity": "low",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "decompile the caller of sub_1400022bc that reaches that sscanf to see which file types use it"
+  ],
+  "evidence_for": [
+    "ev_e6d8be5644eb4a1297dbc8ee85c47043e4b7231d5fe5765ae1344751c200938e"
+  ],
+  "evidence_against": [],
+  "resolution": "The earlier resolution was wrong. The format at 0x140035120 is live: it is used at 0x14000270d inside FUN_1400022bc whenever the numeric guard fails (group shorter than 21 characters, or text[2]/text[5] not '-', tested at 0x140002662 and 0x140002669). It reads a month-name legacy stamp ('Dec 17 2026 09:15:12.001 ...'); the month token is FNV-1a hashed (constant 0xcbf29ce484222325 at 0x140002772) and looked up in a table built at start-up from GetLocaleInfoW (import 0x140039e70) - no month-name string exists in the image. The rebuild therefore cannot reproduce it portably and shows no time for such a line; recorded in MECHANICS.md sections 3 and 10."
+}

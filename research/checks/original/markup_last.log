@@ -1,0 +1,2 @@
+<![LOG[first markup line]LOG]!><time="10:11:12.123+060" date="12-18-2026" component="ProbeComp" context="" type="1" thread="4321" file="probe.vbs:7">
+<![LOG[second markup line says failed]LOG]!><time="10:11:13.500+060" date="12-18-2026" component="ProbeComp" context="" type="3" thread="4322" file="probe.vbs:8">

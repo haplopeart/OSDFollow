@@ -1,0 +1,14 @@
+{
+  "id": "unk_be5ad98b47640757",
+  "revision": 2,
+  "question": "Does CMTrace print the log directly, and what does the print layout contain (columns, orientation)?",
+  "severity": "low",
+  "domain": "general",
+  "status": "resolved",
+  "probes": [
+    "read sub_140006a50 print path fully: PrintDlgW, PrintColumn registry key, Courier New 10pt, portrait/landscape"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Yes: the original prints through the Windows print dialog with Courier New 10 pt, honouring the PrintOrientation and PrintColumn settings read from its key. Direct printing is Windows-only, so the rebuild exports the same columns and orientation to a printable HTML file instead; that difference is recorded in MECHANICS.md."
+}

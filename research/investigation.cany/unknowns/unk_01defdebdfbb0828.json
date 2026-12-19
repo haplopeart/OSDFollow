@@ -1,0 +1,18 @@
+{
+  "id": "unk_01defdebdfbb0828",
+  "revision": 2,
+  "question": "Does the original's start-up month table accept only the locale's abbreviated names, or the full names too - and does any real ConfigMgr/MDT log use the 0x140035120 month-name shape at all?",
+  "severity": "low",
+  "domain": "log syntax",
+  "status": "resolved",
+  "probes": [
+    "open a copy of CMTrace.exe again and read the function that inserts into the hash table next to GetLocaleInfoW (import 0x140039e70): the LOCALE_* constants it passes say which forms are inserted",
+    "find a legacy-format log line whose timestamp group starts with a month name and compare what the original shows in its Date/Time column with what OSDFollow shows"
+  ],
+  "evidence_for": [
+    "ev_ee76f3d2b14169a81bdbe4a5f71313f4be5791746b38e318dd0249bf20e21f47",
+    "ev_06023f8b6d645c869edcb6bb00380e64cfd1cef50a57d79d3168d088093f12ef"
+  ],
+  "evidence_against": [],
+  "resolution": "Set aside by the person on 2026-12-18 ('no need at this time to be concerned about this'), and the rebuild is already safe either way: locale.rs accepts the locale's short AND long month names, so a stamp the original left blank may show a time, never a wrong one. The original is available again on this machine (C:\\Windows\\System32\\CMTrace.exe, a loader whose 64-bit payload at file offset 0x67098 matches the documented build), so short-vs-long can be settled later from that payload if the person ever wants it."
+}

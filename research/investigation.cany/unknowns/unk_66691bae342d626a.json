@@ -1,0 +1,18 @@
+{
+  "id": "unk_66691bae342d626a",
+  "revision": 2,
+  "question": "What does the original's window actually look like when running: column headers and widths, row colours, menu and toolbar labels, and does its status bar print anything at all?",
+  "severity": "high",
+  "domain": "appearance",
+  "status": "resolved",
+  "probes": [
+    "run C:\\Windows\\System32\\CMTrace.exe with a sample .log and picture the window",
+    "read its live UI tree (menus, list columns, status bar text) with runtime_ui_read"
+  ],
+  "evidence_for": [
+    "ev_6eb3b517c0fee344c91bfe6936cba4749772b5414dcdcacdab25fc6a5974fdd2",
+    "ev_30da7df8d037971e8c0029f8fa44575606f26f433d17ba38f486d889d87daeb2"
+  ],
+  "evidence_against": [],
+  "resolution": "Answered on 2026-12-18 by two live captures of C:\\Windows\\System32\\CMTrace.exe (checks/original/cmtrace_sample.png/.json with app/sample.log, checks/original/cmtrace_markup.png/.json with a two-line markup log). Window class SmsTraceWindow holding an MDIClient with one SmsTraceChild (SysListView32 plus the info pane); 1376 x 729. Headers Log Text | Component | Date/Time | Thread at 981/134/104/64 px in a 1356 px list, header 24 px, rows 19 px, Courier, no gridlines, row colours spanning the full width, the newest row selected on load. Toolbar: eight 23 x 22 buttons in three groups (Open, Open on Server, Print | Copy to Clipboard, Find, Highlight | Pause, Toggle Info Pane); Save As and Time Delta exist only as tooltip strings. Menu bar: System, File, Tools, Window, Help. Status bar prints Elapsed time is 0h 0m 1s 377ms (1.377 seconds). Info pane: Date/Time: and Component: above Thread: and Source:, values in statics 1041-1045, entry text in read-only edit 1046. The rebuild now follows this: ui.rs gives Log Text the remaining width with Component/Date-Time/Thread at 150/180/115 px, 24 px header, 19 px rows, a two-row info pane, three toolbar groups, newest-row selection on load and the log path in the window title."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "unk_5886d3e99cc72f09",
+  "revision": 3,
+  "question": "Which elevation helper should the new Restart as Administrator button use outside Windows (polkit pkexec, sudo in a terminal, macOS osascript prompt)?",
+  "severity": "low",
+  "domain": "elevation",
+  "status": "resolved",
+  "probes": [
+    "Run OSDFollow on a Linux desktop and confirm pkexec starts an elevated instance with the same tabs",
+    "Run on macOS: check whether pkexec exists, or whether an osascript 'with administrator privileges' prompt is needed",
+    "Run on FreeBSD/OpenBSD to see whether polkit is installed on the target BSD desktops"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "The person answered on 2026-12-18: sudo on Linux, osascript on macOS. The rebuild now does exactly that (elevate.rs): on Linux and the BSDs the first terminal emulator found (x-terminal-emulator, gnome-terminal, mate-terminal, konsole, xfce4-terminal, lxterminal, xterm, alacritty, foot, kitty) is started with sudo <program> <open tabs>; on macOS osascript 'do shell script … with administrator privileges' shows the system password dialog (no sudo inside - it would need a terminal), and a cancel (-128) reads 'Elevation was declined.' like declining UAC. pkexec is gone. Decision-level settlement: CMTrace has no elevation code, so no target evidence can add anything. What remains unverified is not the choice but the exercise - both helpers are type-checked for x86_64-unknown-linux-gnu, x86_64-unknown-freebsd and aarch64-apple-darwin (cargo check --all-targets, clean) but have never been run on a real desktop of any of those systems; each terminal's exec-flag syntax is from its manual page."
+}

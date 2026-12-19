@@ -1,0 +1,15 @@
+{
+  "id": "unk_eab3b4c324b36d5a",
+  "revision": 2,
+  "question": "Which sheet values can only be compared by a person clicking through both programs: the menu bar, toolbar order, Save As, the info pane shape, the dialogs' look, and the elevation prompts on macOS/Linux?",
+  "severity": "low",
+  "domain": "ui",
+  "status": "resolved",
+  "probes": [
+    "open the original and OSDFollow side by side with the same log and compare menu items, toolbar button order, the Save As route, the info pane's two rows and each dialog's controls by hand",
+    "press 'Restart as admin' on a GNOME/KDE desktop and on macOS to exercise the sudo-terminal and osascript prompts, which --mechanics-check never runs"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "Closed by the person on 2026-12-18: 'The open question can be closed it will be handled by myself.' They will click the worksheet at app/shots/click-through.md themselves (17 rows with CMTrace open beside OSDFollow on Windows, 10 rows with OSDFollow alone, plus the macOS/Linux elevation prompts on their own hardware) and move the project to GitHub for CI. The split and the worksheet already exist in check.rs (unmeasured() needs-kinds + worksheet()); nothing further can settle these rows headlessly."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "unk_52423be0dd0ef1ea",
+  "revision": 2,
+  "question": "How does the original render a real ConfigMgr/MDT log end to end (Date/Time spelling, Thread column, multi-line entries, the info pane labels)?",
+  "severity": "low",
+  "domain": "log syntax",
+  "status": "resolved",
+  "probes": [
+    "open app/sample.log in the original and read the list contents from the live UI tree"
+  ],
+  "evidence_for": [
+    "ev_30da7df8d037971e8c0029f8fa44575606f26f433d17ba38f486d889d87daeb2"
+  ],
+  "evidence_against": [],
+  "resolution": "Answered for a markup line on 2026-12-18. The original shows: Log Text = the text between the markers, Component = component=\"\", Date/Time = short date + long time with no milliseconds (12/18/2026 10:11:13 AM, clipped by its 104 px column), Thread = 4322 (0x10E2); the info pane repeats those four values and edit 1046 holds the text. A legacy line with no attributes leaves all four fields empty and a plain line is the text only - the same thing OSDFollow does with sample.log. Not covered by a picture: every severity colour at once and a multi-line entry, since no log exercising them was loaded in the original."
+}

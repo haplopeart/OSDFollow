@@ -56,4 +56,4 @@ jobs:
       # above still run on every platform.
       - name: Rules still match the recorded evidence
         if: runner.os == 'Windows'
-        run: cargo run --release -- --mechanics-check
+        run: cargo run --release -- --mechanics-check mechanics-report.json

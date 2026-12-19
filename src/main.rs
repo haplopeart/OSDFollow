@@ -858,6 +858,18 @@ fn system_theme(ctx: &egui::Context) -> Option<egui::Theme> {
     })
 }
 
+/// A flag that names a file, or a complaint at the command line. `--mechanics-check` with nothing
+/// after it used to fall through and open a window the person had just said they did not want.
+fn file_wanted(arg: &str, hint: &str, value: Option<String>) -> PathBuf {
+    match value {
+        Some(value) => PathBuf::from(value),
+        None => {
+            eprintln!("{arg} {hint}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn main() -> eframe::Result {
     let mut shot_path: Option<PathBuf> = None;
     // One entry per tab; `--tab` starts a new one.
@@ -883,9 +895,17 @@ fn main() -> eframe::Result {
             println!("{}", version_text());
             std::process::exit(0);
         } else if arg == "--screenshot" {
-            shot_path = args.next().map(PathBuf::from);
+            shot_path = Some(file_wanted(
+                "--screenshot",
+                "wants a file to write, e.g. --screenshot out.png",
+                args.next(),
+            ));
         } else if arg == "--mechanics-check" {
-            check_out = args.next().map(PathBuf::from);
+            check_out = Some(file_wanted(
+                "--mechanics-check",
+                "wants a report path, e.g. --mechanics-check report.json",
+                args.next(),
+            ));
         } else if arg == "--pixels" {
             if let Some(value) = args.next() {
                 let (theme, path) = match value.split_once('=') {
@@ -904,7 +924,11 @@ fn main() -> eframe::Result {
                 _ => None,
             };
         } else if arg == "--make-test-log" {
-            test_log = args.next().map(PathBuf::from);
+            test_log = Some(file_wanted(
+                "--make-test-log",
+                "wants a file to write, e.g. --make-test-log sample.log",
+                args.next(),
+            ));
         } else if arg == "--format" {
             match args.next().and_then(|v| testlog::Kind::parse(&v)) {
                 Some(kind) => test_kind = kind,

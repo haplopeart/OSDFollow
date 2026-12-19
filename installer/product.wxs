@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The Windows installer (issue #5). WiX v3 syntax, because that is the toolset a hosted
+  Windows runner carries (`C:\Program Files (x86)\WiX Toolset v3.14`); WiX v4 and later are a
+  different language and are not installed there.
+
+  Built by `.github/workflows/release.yml` as
+      candle -arch <x64|arm64> -dversion=<x.y.z> -dexe=<path> -dicn=<path> product.wxs
+      light -ext WixUIExtension -out OSDFollow-<version>-windows-<arch>.msi product.wixobj
+
+  Three things in this file are decisions rather than scaffolding, and are commented where
+  they live: the UpgradeCode, the install scope, and what uninstall is not allowed to touch.
+-->
+<?define ProductName = "OSDFollow" ?>
+<?define Manufacturer = "HCW" ?>
+<?define RepoUrl = "https://github.com/haplopeart/OSDFollow" ?>
+
+<!--
+  Fixed for life, on purpose, and it was generated once on 2026-12-19. The UpgradeCode is how
+  Windows Installer recognises "the same product, newer version": change it and every existing
+  install stops upgrading, so each version piles up in Installed Apps and the old copy is left
+  behind with no way to find it from the new one. Regenerating this GUID is a breaking change
+  to every machine that has ever installed this program, not a build detail.
+-->
+<?define UpgradeCode = "A12D1BED-4A6D-46DB-9117-DEC96C49D1EF" ?>
+
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="$(var.ProductName)"
+           Language="1033"
+           Version="$(var.version)"
+           Manufacturer="$(var.Manufacturer)"
+           UpgradeCode="$(var.UpgradeCode)">
+
+    <!--
+      Per-machine, into Program Files\HCW\OSDFollow, and elevated to do it - the choice from
+      issue #5 for a program whose users deploy by package. The alternative, per-user under
+      %LOCALAPPDATA%, needs no UAC and would have suited a self-updating exe; it does not suit
+      an estate install, and having the two disagree (issue #4) is worse than either. So the
+      release notice does not replace a running file: it names the newer release, and the person
+      runs the newer installer, which owns the files.
+
+      InstallerVersion 500 is what an ARM64 package needs; it is harmless on AMD64, where any
+      200-and-up installer works.
+    -->
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Description="$(var.ProductName) $(var.version)"
+             Comments="Installs $(var.ProductName) for every user on this machine"
+             Manufacturer="$(var.Manufacturer)" />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <!--
+      One ProductCode per build (`Id="*"`) with one fixed UpgradeCode is what makes
+      "install the new MSI, it replaces the old one" work, including over a version that is
+      newer than the one being installed - which is refused with a sentence rather than
+      silently downgrading someone.
+    -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of $(var.ProductName) is already installed. Uninstall that version first, or install the newer release instead." />
+
+    <Icon Id="AppIcon" SourceFile="$(var.icn)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="$(var.RepoUrl)" />
+    <Property Id="ARPURLINFOABOUT" Value="$(var.RepoUrl)" />
+    <Property Id="ARPURLUPDATEINFO" Value="$(var.RepoUrl)/releases" />
+    <Property Id="ARPCOMMENTS" Value="Open-source viewer for ConfigMgr trace logs. Settings live in %APPDATA%\osdfollow and are left alone by install and uninstall." />
+
+    <!--
+      Not in this package, deliberately: no `.log` file association, not even as an unchecked
+      box. The people this tool is for open .log files of every kind on machines they support,
+      and taking that association system-wide to serve one format of log is a worse outcome for
+      them than a two-click open. If it is ever added it is an opt-in per user, off by default,
+      and it does not appear at all in a silent install.
+    -->
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="HCWFolder" Name="HCW">
+          <Directory Id="INSTALLFOLDER" Name="$(var.ProductName)" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppMenuFolder" Name="$(var.ProductName)" />
+      </Directory>
+    </Directory>
+
+    <ComponentGroup Id="ApplicationComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExe" Guid="*" Win64="yes">
+        <File Id="OSDFollowExe" Source="$(var.exe)" KeyPath="yes" />
+        <!--
+          The Start Menu entry is advertised rather than a plain .lnk. A non-advertised shortcut
+          is per-user data, and a per-machine component holding per-user data is what the installer
+          validation rules ICE43 and ICE57 exist to catch: the shortcut would belong to whoever
+          happened to run the install, and not appear for the other people on the machine the
+          install was for. Advertised, it belongs to the product and shows for every user, which is
+          the point of an install that is per-machine.
+        -->
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="AppMenuFolder"
+                  Name="$(var.ProductName)"
+                  Description="Open a ConfigMgr trace log"
+                  Advertise="yes" />
+        <!-- ICE64: the folder the shortcut lives in has to be listed for removal, or an empty
+             Start Menu entry survives the uninstall. -->
+        <RemoveFolder Id="RemoveAppMenu" Directory="AppMenuFolder" On="uninstall" />
+        <!--
+          The reason the install folder exists on PATH: `OSDFollow smsts.log` from an ordinary
+          command line, which is how people already reach the tool they are replacing. Written
+          to the machine environment (System=yes) because the install is per-machine; a
+          per-user PATH entry would be a different scope with a different uninstall.
+
+          `Permanent="no"` matters: the entry is ours, so uninstall takes it out. Leaving it
+          would point every future `OSDFollow` at a folder that no longer exists.
+        -->
+        <Environment Id="InstallDirOnPath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]"
+                     Action="set"
+                     Part="last"
+                     System="yes"
+                     Permanent="no" />
+      </Component>
+      <Component Id="License" Guid="*" Win64="yes">
+        <File Id="LicenseFile" Source="installer/license.rtf" Name="LICENSE.rtf" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="ApplicationFeature"
+             Title="$(var.ProductName)"
+             Level="1"
+             Display="expand"
+             ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentGroupRef Id="ApplicationComponents" />
+    </Feature>
+
+    <WixVariable Id="WixUILicenseRtf" Value="installer/license.rtf" />
+    <UIRef Id="WixUI_Minimal" />
+  </Product>
+</Wix>

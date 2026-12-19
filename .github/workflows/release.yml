@@ -54,10 +54,13 @@ jobs:
         include:
           - arch: x86_64
             target: x86_64-pc-windows-msvc
+            # WiX's own name for the same architecture, and it is not the same string.
+            wixarch: x64
           # Cross-built on an AMD64 runner, which is fine; it has never been run, which is the part
           # that is not fine, and PORTABILITY.md says so instead of this file pretending otherwise.
           - arch: aarch64
             target: aarch64-pc-windows-msvc
+            wixarch: arm64
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -75,13 +78,37 @@ jobs:
           New-Item -ItemType Directory -Force $staging | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/OSDFollow.exe" $staging
           Copy-Item LICENSE $staging
-          $zip = "$out/OSDFollow-$version-windows-${{ matrix.arch }}.zip"
-          Compress-Archive -Path "$staging\*" -DestinationPath $zip
-          "asset=$zip"
+          # Two files per architecture, on purpose: the zip is the one a support tech drops on a
+          # share and runs without installing anything, the MSI is the one an estate deploys. Same
+          # name, different extension, so nothing has to guess which is which.
+          Compress-Archive -Path "$staging\*" -DestinationPath "$out/OSDFollow-$version-windows-${{ matrix.arch }}.zip"
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content Cargo.toml -Raw | Select-String -Pattern 'version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          # WiX v3.14 is what a hosted Windows runner carries, and `installer/product.wxs` is v3
+          # syntax. The v4+ toolset is a different language: pointing it at this file would not
+          # produce a different-looking MSI, it would simply fail, so the version is part of the
+          # recipe rather than something to discover in CI.
+          $wix = "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin"
+          if (-not (Test-Path "$wix\candle.exe")) {
+            throw "WiX v3.14 is not installed on this runner; installer/product.wxs is v3 syntax."
+          }
+          $obj = "$env:RUNNER_TEMP\OSDFollow-${{ matrix.arch }}.wixobj"
+          & "$wix\candle.exe" -nologo -arch ${{ matrix.wixarch }} `
+            "-dversion=$version" `
+            "-dexe=target/${{ matrix.target }}/release/OSDFollow.exe" `
+            "-dicn=assets/OSDFollow.ico" `
+            installer/product.wxs -o $obj
+          # light runs the ICE validation rules; a clean exit is the installer's test suite, and
+          # what caught the shortcut and folder-removal mistakes during authoring.
+          & "$wix\light.exe" -nologo -ext WixUIExtension $obj `
+            -o "dist/OSDFollow-$version-windows-${{ matrix.arch }}.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
-          path: dist/*.zip
+          path: dist/*
 
   # Apple Silicon. Built because the brief names it, packaged as a bare zip rather than a `.app`
   # bundle: an unsigned, un-notarised bundle that Gatekeeper refuses on first launch is not a
@@ -116,7 +143,7 @@ jobs:
       - name: Checksums, unsigned until issue 2 says otherwise
         run: |
           cd assets
-          sha256sum OSDFollow-*.zip > SHA256SUMS
+          sha256sum OSDFollow-* > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

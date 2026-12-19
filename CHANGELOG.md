@@ -46,6 +46,14 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   executes - Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Intel - each on a runner
   near enough to the target that the same `cfg` branches are compiled, plus a release build for Windows
   ARM64 whose artefact is uploaded and whose PE header says `0xAA64`.
+* `installer/product.wxs`, a WiX v3 per-machine installer: `Program Files\HCW\OSDFollow`, that folder
+  added to the machine PATH so `OSDFollow smsts.log` works from a new shell, an advertised Start Menu
+  shortcut, an Installed Apps entry with the repository link, and a fixed `UpgradeCode` so a new MSI
+  replaces the old version instead of stacking next to it. No `.log` file association, and uninstall
+  leaves `%APPDATA%\osdfollow` alone. Builds clean for AMD64 and ARM64 with WiX 3.14 - the toolset a
+  hosted Windows runner carries - with `light`'s ICE validation passing; the packaged database says
+  `Template=[x64;1033]` and `Template=[Arm64;1033]`, `ALLUSERS=1`, and one environment row writing
+  `[INSTALLFOLDER]` into PATH.
 * `.github/workflows/release.yml`: builds the distributable files and uploads them as a **draft**
   release on a tag, with a manual dispatch that creates no release at all. Asset names are fixed as
   `OSDFollow-<version>-<os>-<arch>.<ext>`, `SHA256SUMS` is written beside them, and a `tooling` job

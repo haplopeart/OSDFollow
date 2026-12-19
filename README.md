@@ -19,6 +19,16 @@ cargo run --release
 
 Passing a log on the command line opens it: `OSDFollow --tab <file>`, repeatable for several tabs.
 
+On Windows there are two ways to get it running, and they are for different people. The **zip** is the
+one a support tech uses: unpack it anywhere, run `OSDFollow.exe`, nothing is installed and nothing is
+left behind. The **MSI** is the one an estate deploys: per-machine, into `Program Files\HCW\OSDFollow`,
+with that folder added to the machine PATH so `OSDFollow smsts.log` works from a new command line.
+`msiexec /i OSDFollow-1.0.1-windows-x86_64.msi /qn` is the silent form. It does **not** take over `.log`
+files - that association belongs to whatever else you open, not to one log format - and uninstalling
+removes the program and its PATH entry and leaves `%APPDATA%\osdfollow` (your highlights, filters and
+recent files) alone. Both files are unsigned until signing is settled in issue #2, so SmartScreen will
+warn on first run.
+
 Windows AMD64 is the platform this has been run, compared and measured on. The other seven targets -
 Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
 some of them run their tests in CI, but nobody has opened a window on any of them.

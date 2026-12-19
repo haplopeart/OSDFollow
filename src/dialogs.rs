@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use egui::{Align2, Color32, RichText, Ui, ViewportCommand};
 
-use crate::settings::{Clause, Settings, CLAUSES, TEXT_CLAUSES, THREAD_CLAUSES, TIME_CLAUSES};
+use crate::settings::{CLAUSES, Clause, Settings, TEXT_CLAUSES, THREAD_CLAUSES, TIME_CLAUSES};
 use crate::ui::Cmd;
 use crate::{Dialog, TraceApp};
 
@@ -31,16 +31,13 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     ui.add(egui::TextEdit::singleline(&mut app.word_edit).desired_width(220.0));
                     if ui.button("<< Add").clicked() && !app.word_edit.trim().is_empty() {
                         let word = app.word_edit.trim().to_owned();
-                        if !app.draft.highlight_text.iter().any(|w| *w == word) {
+                        if !app.draft.highlight_text.contains(&word) {
                             app.draft.highlight_text.push(word);
                         }
                         app.word_edit.clear();
                     }
                 });
-                ui.checkbox(
-                    &mut app.draft.highlight_case_sensitive,
-                    "Case sensitive",
-                );
+                ui.checkbox(&mut app.draft.highlight_case_sensitive, "Case sensitive");
                 word_list(ui, &mut app.draft, &mut app.word_selected);
                 ui.separator();
                 bottom_buttons(ui, &mut ok, &mut cancel);
@@ -66,7 +63,12 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                      not meet all of the criteria will not be displayed.",
                 );
                 ui.add_space(6.0);
-                filter_row(ui, "Filter when the Entry Text", &mut app.draft.filter_text, &TEXT_CLAUSES);
+                filter_row(
+                    ui,
+                    "Filter when the Entry Text",
+                    &mut app.draft.filter_text,
+                    &TEXT_CLAUSES,
+                );
                 filter_row(
                     ui,
                     "Filter when the Component",
@@ -79,7 +81,12 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     &mut app.draft.filter_thread,
                     &THREAD_CLAUSES,
                 );
-                filter_row(ui, "Filter when the Time", &mut app.draft.filter_time, &TIME_CLAUSES);
+                filter_row(
+                    ui,
+                    "Filter when the Time",
+                    &mut app.draft.filter_time,
+                    &TIME_CLAUSES,
+                );
                 ui.label(
                     RichText::new(
                         "Time accepts HH:MM:SS or MM-DD-YYYY HH:MM:SS. Every comparison is \
@@ -180,7 +187,9 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
             window(ctx, "Error Lookup", |ui| {
                 ui.horizontal(|ui| {
                     ui.label("Error code:");
-                    ui.add(egui::TextEdit::singleline(&mut app.err_lookup_code).desired_width(140.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.err_lookup_code).desired_width(140.0),
+                    );
                     if ui.button("Lookup").clicked() {
                         app.err_lookup_result = lookup_error(&app.err_lookup_code);
                     }
@@ -234,10 +243,8 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     "Ignore existing lines",
                 );
                 ui.label(
-                    RichText::new(
-                        "Tick to leave out a file this window is already following.",
-                    )
-                    .weak(),
+                    RichText::new("Tick to leave out a file this window is already following.")
+                        .weak(),
                 );
                 ui.separator();
                 bottom_buttons(ui, &mut ok, &mut cancel);
@@ -268,9 +275,7 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
             let mut cancel = false;
             window(ctx, "Open on Server", |ui| {
                 ui.label("Open a log from another computer.");
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.server_path).desired_width(380.0),
-                );
+                ui.add(egui::TextEdit::singleline(&mut app.server_path).desired_width(380.0));
                 ui.label(
                     RichText::new(
                         "Windows: \\\\server\\share\\path\\file.log   Linux, macOS: \
@@ -302,9 +307,10 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     }
                     Some(entry) => {
                         let (date, clock) = entry.date_parts();
-                        egui::Grid::new("entry").num_columns(2).spacing([12.0, 4.0]).show(
-                            ui,
-                            |ui| {
+                        egui::Grid::new("entry")
+                            .num_columns(2)
+                            .spacing([12.0, 4.0])
+                            .show(ui, |ui| {
                                 ui.label("Component:");
                                 ui.label(entry.component.clone());
                                 ui.end_row();
@@ -320,8 +326,7 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                                 ui.label("Source:");
                                 ui.label(entry.source.clone());
                                 ui.end_row();
-                            },
-                        );
+                            });
                         ui.separator();
                         egui::ScrollArea::vertical()
                             .max_height(160.0)
@@ -340,7 +345,11 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
         Dialog::About => {
             window(ctx, "About", |ui| {
                 ui.label(RichText::new("OSDFollow").strong().heading());
-                ui.label("Version 1.0");
+                ui.label(format!(
+                    "Version {} — \"{}\" edition",
+                    env!("CARGO_PKG_VERSION"),
+                    crate::EDITION
+                ));
                 ui.label(
                     "A free, open-source viewer for <![LOG[ … ]LOG]!> and legacy $$ trace \
                      logs, rebuilt from the behaviour of the original trace log tool.",
@@ -351,10 +360,25 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                      Linux and macOS.",
                 );
                 ui.label(
-                    RichText::new("Not affiliated with any vendor; no product names or \
-                                   marks are used.")
-                        .weak(),
+                    RichText::new(
+                        "Not affiliated with any vendor; no product names or \
+                                   marks are used.",
+                    )
+                    .weak(),
                 );
+                ui.separator();
+                ui.hyperlink_to(
+                    "github.com/haplopeart/OSDFollow",
+                    "https://github.com/haplopeart/OSDFollow",
+                );
+                ui.label(RichText::new("Source, issues and releases.").weak());
+                ui.add_space(6.0);
+                ui.label("If this saves you time on a call:");
+                ui.horizontal(|ui| {
+                    ui.hyperlink_to("Patreon", "https://patreon.com/haplopeart");
+                    ui.separator();
+                    ui.hyperlink_to("Buy Me a Coffee", "https://buymeacoffee.com/haplopeart");
+                });
                 ui.separator();
                 if ui.button("Close").clicked() {
                     app.dialog = Dialog::None;
@@ -419,8 +443,7 @@ impl TraceApp {
                 if let Some(path) = pick_save(&self.settings.last_directory, "html") {
                     match self.export_html(&path) {
                         Ok(()) => {
-                            self.status =
-                                format!("Printable page written to {}", path.display());
+                            self.status = format!("Printable page written to {}", path.display());
                             self.settings.last_directory = dir_of(&path);
                         }
                         Err(err) => self.error = Some(format!("{}", err)),
@@ -534,29 +557,27 @@ fn word_list(ui: &mut Ui, draft: &mut Settings, selected: &mut Option<usize>) {
             }
         });
     ui.horizontal(|ui| {
-        if ui.button("Remove >>").clicked() {
-            if let Some(i) = *selected {
-                if i < draft.highlight_text.len() {
-                    draft.highlight_text.remove(i);
-                }
-                *selected = None;
+        if ui.button("Remove >>").clicked()
+            && let Some(i) = *selected
+        {
+            if i < draft.highlight_text.len() {
+                draft.highlight_text.remove(i);
             }
+            *selected = None;
         }
-        if ui.button("Move Up").clicked() {
-            if let Some(i) = *selected {
-                if i > 0 {
-                    draft.highlight_text.swap(i - 1, i);
-                    *selected = Some(i - 1);
-                }
-            }
+        if ui.button("Move Up").clicked()
+            && let Some(i) = *selected
+            && i > 0
+        {
+            draft.highlight_text.swap(i - 1, i);
+            *selected = Some(i - 1);
         }
-        if ui.button("Move Down").clicked() {
-            if let Some(i) = *selected {
-                if i + 1 < draft.highlight_text.len() {
-                    draft.highlight_text.swap(i + 1, i);
-                    *selected = Some(i + 1);
-                }
-            }
+        if ui.button("Move Down").clicked()
+            && let Some(i) = *selected
+            && i + 1 < draft.highlight_text.len()
+        {
+            draft.highlight_text.swap(i + 1, i);
+            *selected = Some(i + 1);
         }
     });
 }
@@ -634,11 +655,7 @@ fn preferences_printing(ui: &mut Ui, draft: &mut Settings) {
                 .selected_text(format!("{}", print_columns(draft)))
                 .show_ui(ui, |ui| {
                     for n in 1..=crate::settings::COLUMNS.len() {
-                        let _ = ui.selectable_value(
-                            &mut draft.print_column,
-                            n,
-                            n.to_string(),
-                        );
+                        let _ = ui.selectable_value(&mut draft.print_column, n, n.to_string());
                     }
                 });
             ui.label("of the four columns");
@@ -647,8 +664,16 @@ fn preferences_printing(ui: &mut Ui, draft: &mut Settings) {
     ui.group(|ui| {
         ui.label("Orientation");
         ui.horizontal(|ui| {
-            ui.radio_value(&mut draft.print_orientation, "portrait".to_owned(), "Portrait");
-            ui.radio_value(&mut draft.print_orientation, "landscape".to_owned(), "Landscape");
+            ui.radio_value(
+                &mut draft.print_orientation,
+                "portrait".to_owned(),
+                "Portrait",
+            );
+            ui.radio_value(
+                &mut draft.print_orientation,
+                "landscape".to_owned(),
+                "Landscape",
+            );
         });
     });
 }
@@ -671,10 +696,7 @@ fn preferences_advanced(ui: &mut Ui, draft: &mut Settings) {
         ui.label("Refresh Interval");
         ui.horizontal(|ui| {
             ui.label("Force display to refresh after every");
-            ui.add(
-                egui::DragValue::new(&mut draft.refresh_interval_lines)
-                    .range(0..=100_000),
-            );
+            ui.add(egui::DragValue::new(&mut draft.refresh_interval_lines).range(0..=100_000));
             ui.label("lines loaded");
         });
         ui.label(
@@ -694,7 +716,8 @@ fn colour_row(ui: &mut Ui, draft: &mut Settings, color_edit: &mut String) {
         ui.add(egui::TextEdit::singleline(color_edit).desired_width(70.0));
         match settings_color(color_edit) {
             Some(rgb) => {
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(46.0, 16.0), egui::Sense::hover());
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(46.0, 16.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 0.0, rgb);
                 if ui.button("Use").clicked() {
                     draft.highlight_color = color_edit.clone();
@@ -729,11 +752,15 @@ fn bottom_buttons(ui: &mut Ui, ok: &mut bool, cancel: &mut bool) {
 fn settings_color(hex: &str) -> Option<Color32> {
     crate::settings::normalize_hex(hex).map(|hex| {
         let v = u32::from_str_radix(&hex, 16).unwrap_or(0xFF_FFFF);
-        Color32::from_rgb(((v >> 16) & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, (v & 0xFF) as u8)
+        Color32::from_rgb(
+            ((v >> 16) & 0xFF) as u8,
+            ((v >> 8) & 0xFF) as u8,
+            (v & 0xFF) as u8,
+        )
     })
 }
 
-fn dir_of(path: &PathBuf) -> String {
+fn dir_of(path: &std::path::Path) -> String {
     path.parent()
         .map(|p| p.display().to_string())
         .unwrap_or_default()
@@ -779,12 +806,12 @@ fn pick_save(last: &str, extension: &str) -> Option<PathBuf> {
 /// resource on the machine can answer, not just the handful of codes in the list below.
 #[cfg(windows)]
 fn system_message(code: u32) -> Option<String> {
-    use windows::core::PWSTR;
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::System::Diagnostics::Debug::{
-        FormatMessageW, FORMAT_MESSAGE_ALLOCATE_BUFFER, FORMAT_MESSAGE_FROM_SYSTEM,
-        FORMAT_MESSAGE_IGNORE_INSERTS,
+        FORMAT_MESSAGE_ALLOCATE_BUFFER, FORMAT_MESSAGE_FROM_SYSTEM, FORMAT_MESSAGE_IGNORE_INSERTS,
+        FormatMessageW,
     };
+    use windows::core::PWSTR;
 
     // ASK_ALLOCATE hands back its own buffer, so no size guess is needed; IGNORE_INSERTS stops a
     // message holding `%1` from being printed with nothing substituted for it. The address of the
@@ -827,8 +854,13 @@ fn system_message(_code: u32) -> Option<String> {
 /// the codes deployment logs actually print, including the WMI ones, whose messages do not sit in a
 /// table `FormatMessageW` can reach.
 fn lookup_error(code: &str) -> Option<String> {
-    let code = code.trim().trim_start_matches("0x").trim_start_matches("0X");
-    let value = u32::from_str_radix(code, 16).ok().or_else(|| code.parse::<u32>().ok())?;
+    let code = code
+        .trim()
+        .trim_start_matches("0x")
+        .trim_start_matches("0X");
+    let value = u32::from_str_radix(code, 16)
+        .ok()
+        .or_else(|| code.parse::<u32>().ok())?;
     if let Some(text) = system_message(value) {
         return Some(format!("0x{value:08X}  {text}"));
     }
@@ -842,7 +874,10 @@ fn lookup_error(code: &str) -> Option<String> {
         (0x8004_100E, "Not found"),
         (0x8004_1010, "Invalid namespace"),
         (0x8004_1013, "Not supported"),
-        (0x800_90368, "No credentials are available in the security package"),
+        (
+            0x800_90368,
+            "No credentials are available in the security package",
+        ),
         (0xC000_0034, "Object name not found"),
     ];
     table
@@ -867,7 +902,10 @@ mod tests {
         assert!(text.starts_with("0x00000005  "), "{text}");
         assert!(text.to_lowercase().contains("access is denied"), "{text}");
         // Nothing holds this one, so the original's own phrase comes back.
-        assert_eq!(lookup_error("0x0A11A11A").as_deref(), Some("Error not found"));
+        assert_eq!(
+            lookup_error("0x0A11A11A").as_deref(),
+            Some("Error not found")
+        );
     }
 
     #[test]

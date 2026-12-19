@@ -29,7 +29,8 @@ pub fn is_elevated() -> bool {
 ///
 /// `Ok` only means the elevated copy was started; the caller closes this window after that.
 pub fn relaunch(args: &[String]) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Could not find the program file: {e}"))?;
+    let exe =
+        std::env::current_exe().map_err(|e| format!("Could not find the program file: {e}"))?;
     #[cfg(windows)]
     {
         runas(&exe, args)
@@ -202,9 +203,11 @@ fn elevation_helper(exe: &Path, args: &[String]) -> Result<(), String> {
             return Ok(());
         }
     }
-    Err("No terminal emulator was found to run sudo in. Start OSDFollow from a \
+    Err(
+        "No terminal emulator was found to run sudo in. Start OSDFollow from a \
          terminal with sudo instead."
-        .to_owned())
+            .to_owned(),
+    )
 }
 
 /// The person's choice for macOS (2026-12-18): the `osascript` prompt, which shows the
@@ -219,7 +222,11 @@ fn elevation_helper(exe: &Path, args: &[String]) -> Result<(), String> {
         "do shell script \"nohup {} >/dev/null 2>&1 &\" with administrator privileges",
         cmd.replace('\\', "\\\\").replace('"', "\\\"")
     );
-    match std::process::Command::new("osascript").arg("-e").arg(script).output() {
+    match std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+    {
         Ok(out) if out.status.success() => Ok(()),
         Ok(out) if String::from_utf8_lossy(&out.stderr).contains("-128") => {
             // The person cancelled the password dialog: same handling as declining UAC.
@@ -258,7 +265,10 @@ mod unix_tests {
 
     #[test]
     fn shell_quoting_holds_paths_with_spaces_and_quotes() {
-        assert_eq!(sh_quote("/opt/osdfollow/OSDFollow"), "'/opt/osdfollow/OSDFollow'");
+        assert_eq!(
+            sh_quote("/opt/osdfollow/OSDFollow"),
+            "'/opt/osdfollow/OSDFollow'"
+        );
         assert_eq!(sh_quote("/logs/my log.log"), "'/logs/my log.log'");
         // A literal quote leaves and re-enters the single-quoted run: '\''
         assert_eq!(sh_quote("it's"), r#"'it'\''s'"#);

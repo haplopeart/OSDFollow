@@ -7,9 +7,9 @@ use std::path::Path;
 use serde_json::json;
 
 use crate::check::Report;
+use crate::palette;
 use crate::parser::Severity;
 use crate::settings::{THEMES, Theme};
-use crate::palette;
 
 fn hex(c: egui::Color32) -> String {
     format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
@@ -18,7 +18,11 @@ fn hex(c: egui::Color32) -> String {
 pub fn appearance(r: &mut Report) {
     let light = palette(false);
     let dark = palette(true);
-    r.eq("light chrome", json!(hex(light.panel_fill)), "the menus and toolbar are drawn in this colour".to_owned());
+    r.eq(
+        "light chrome",
+        json!(hex(light.panel_fill)),
+        "the menus and toolbar are drawn in this colour".to_owned(),
+    );
     r.eq(
         "light log list background",
         json!(hex(light.extreme_bg_color)),
@@ -29,7 +33,11 @@ pub fn appearance(r: &mut Report) {
         json!(hex(light.selection.bg_fill)),
         "the current row's background".to_owned(),
     );
-    r.eq("dark chrome", json!(hex(dark.panel_fill)), "the same role in the dark palette".to_owned());
+    r.eq(
+        "dark chrome",
+        json!(hex(dark.panel_fill)),
+        "the same role in the dark palette".to_owned(),
+    );
     r.eq(
         "dark log list background",
         json!(hex(dark.extreme_bg_color)),
@@ -41,7 +49,11 @@ pub fn appearance(r: &mut Report) {
         .map(|(_, label)| *label)
         .collect::<Vec<_>>()
         .join(" / ");
-    r.eq("theme modes", json!(modes), "Tools > Theme offers these".to_owned());
+    r.eq(
+        "theme modes",
+        json!(modes),
+        "Tools > Theme offers these".to_owned(),
+    );
     r.eq(
         "default theme",
         json!(crate::settings::Settings::default().theme.label()),
@@ -117,10 +129,12 @@ pub fn documented(r: &mut Report) {
             kept, accented
         ),
     );
-    let info = crate::parser::parse_all("<![LOG[ok]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\">")
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| crate::parser::Entry::new(""));
+    let info = crate::parser::parse_all(
+        "<![LOG[ok]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\">",
+    )
+    .into_iter()
+    .next()
+    .unwrap_or_else(|| crate::parser::Entry::new(""));
     r.gap(
         "logs from a site server share",
         json!("Open on Server… takes a typed path"),
@@ -162,7 +176,10 @@ impl Shot {
             .map_err(|e| format!("{}: {e}", path.display()))?;
         let info = reader.info();
         if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
-            return Err(format!("{}: expected an 8-bit RGBA screenshot", path.display()));
+            return Err(format!(
+                "{}: expected an 8-bit RGBA screenshot",
+                path.display()
+            ));
         }
         let (width, height) = (info.width, info.height);
         let mut rgba = vec![0u8; width as usize * height as usize * 4];
@@ -179,7 +196,9 @@ impl Shot {
     /// How many pixels are exactly this colour.
     fn count(&self, rgb: [u8; 3]) -> usize {
         self.rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|p| p[..3] == rgb)
             .count()
     }
@@ -189,7 +208,7 @@ impl Shot {
     fn count_near(&self, rgb: [u8; 3], near: [u8; 3]) -> usize {
         let stride = (self.width as usize) * 4;
         let mut hits = 0;
-        for (i, px) in self.rgba.chunks_exact(4).enumerate() {
+        for (i, px) in self.rgba.as_chunks::<4>().0.iter().enumerate() {
             if px[..3] != rgb {
                 continue;
             }
@@ -261,7 +280,11 @@ pub fn pixels(r: &mut Report, theme: &str, path: &Path) {
     let chrome_px = shot.count(chrome);
     let list_px = shot.count(list);
     r.rule(
-        if theme == "dark" { "dark chrome" } else { "light chrome" },
+        if theme == "dark" {
+            "dark chrome"
+        } else {
+            "light chrome"
+        },
         chrome_px > 1000,
         json!(chrome_px),
         format!("{chrome_px} pixels of the chrome colour were drawn"),

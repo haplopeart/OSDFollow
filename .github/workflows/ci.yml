@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+
+  # Clippy runs on Windows only, because that is the only target whose warnings have been read on a
+  # machine that can fix them. cfg-gated code (elevation, the error lookup, the locale) is not even
+  # compiled elsewhere, so denying warnings on Linux or macOS would gate on lints nobody has seen.
+  # Widen this matrix when the other targets' output has been looked at once.
+  lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+
+  # The tests are the behaviour claims. They run everywhere the code claims to build, so a claim about
+  # Linux or macOS is checked by a machine rather than by the source text compiling.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+          - os: macos-14
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test
+      # The mechanics check compares this build against the recorded rules and is the one command that
+      # says "the implementation still matches MECHANICS.md". Some of those rules are about Windows
+      # strings and the system error table, so it is only run where every rule can be true; the tests
+      # above still run on every platform.
+      - name: Rules still match the recorded evidence
+        if: runner.os == 'Windows'
+        run: cargo run --release -- --mechanics-check

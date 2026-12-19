@@ -1,6 +1,6 @@
 [package]
 name = "osdfollow"
-version = "0.1.0"
+version = "1.0.1"  # z bumps with every published build; x or y only on request
 edition = "2024"
 description = "OSDFollow - a free, open-source trace log viewer for <![LOG[ ... ]LOG]!> and legacy $$ logs"
 license = "MIT"

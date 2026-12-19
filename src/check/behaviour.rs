@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::check::Report;
 use crate::dialogs::{OPEN_FILTERS, print_columns};
 use crate::parser::Entry;
-use crate::settings::{CLAUSES, Clause, FilterRow, Settings, COLUMNS, TEXT_CLAUSES};
+use crate::settings::{CLAUSES, COLUMNS, Clause, FilterRow, Settings, TEXT_CLAUSES};
 use crate::{Source, TraceApp, elapsed_text, read_more};
 
 /// A fixture log in a private folder, removed when the measurements are done.
@@ -17,7 +17,8 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn new(tag: &str) -> Temp {
-        let dir = std::env::temp_dir().join(format!("osdfollow-check-{}-{tag}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("osdfollow-check-{}-{tag}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         Temp(dir)
     }
@@ -118,7 +119,9 @@ pub fn filter(r: &mut Report) {
             .to_owned(),
     );
 
-    let upper = entry("<![LOG[DISK FULL]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">");
+    let upper = entry(
+        "<![LOG[DISK FULL]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">",
+    );
     let mut s = Settings::default();
     s.filter_text = row(Clause::Contains, "disk");
     s.highlight_case_sensitive = true;
@@ -177,18 +180,26 @@ pub fn layout(r: &mut Report) {
     let shape = thread == format!("{} (0x{:X})", 6580, 6580);
     r.eq(
         "thread column form",
-        json!(if shape { "%lu (0x%lX)" } else { "a different form" }),
-        format!("thread 6580 is drawn as {thread:?}"),
-    );
-    let printed = e.export_thread();
-    let pad = entry("<![LOG[x]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"7\">").export_thread();
-    r.eq(
-        "printed thread form",
-        json!(if printed.starts_with("6580") && pad.starts_with("7   ") && pad.contains("0x0007") {
-            "%-4lu (0x%04lX)"
+        json!(if shape {
+            "%lu (0x%lX)"
         } else {
             "a different form"
         }),
+        format!("thread 6580 is drawn as {thread:?}"),
+    );
+    let printed = e.export_thread();
+    let pad =
+        entry("<![LOG[x]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"7\">")
+            .export_thread();
+    r.eq(
+        "printed thread form",
+        json!(
+            if printed.starts_with("6580") && pad.starts_with("7   ") && pad.contains("0x0007") {
+                "%-4lu (0x%04lX)"
+            } else {
+                "a different form"
+            }
+        ),
         format!("the printed column pads: {printed:?} and {pad:?}"),
     );
 
@@ -209,15 +220,21 @@ pub fn layout(r: &mut Report) {
         "clipboard row separator",
         two.split("\r\n").count() == 2 && !two.contains("\r\r") && !two.contains("\n\n"),
         json!("CRLF"),
-        format!("two copied rows come out as {:?}", two.chars().take(6).collect::<String>() + ".."),
+        format!(
+            "two copied rows come out as {:?}",
+            two.chars().take(6).collect::<String>() + ".."
+        ),
     );
-    let padded = entry("<![LOG[x]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" component=\"c\" type=\"1\" thread=\"7\">");
+    let padded = entry(
+        "<![LOG[x]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" component=\"c\" type=\"1\" thread=\"7\">",
+    );
     let copied_thread = crate::parser::row_text(&padded, &[3]);
     r.rule(
         "clipboard thread text",
         copied_thread == "7 (0x0007)",
         json!(copied_thread),
-        "the copied Thread is `%lu (0x%04lX)` (0x1400354a8), zero-padded unlike the list".to_owned(),
+        "the copied Thread is `%lu (0x%04lX)` (0x1400354a8), zero-padded unlike the list"
+            .to_owned(),
     );
     let bare = entry("a bare line");
     let copied_bare = crate::parser::row_text(&bare, &[0, 1]);
@@ -227,7 +244,9 @@ pub fn layout(r: &mut Report) {
         json!(copied_bare),
         "an entry with no Component copies as the single space at 0x140035174".to_owned(),
     );
-    let tabbed = entry("<![LOG[one\ttwo]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" component=\"c\" type=\"1\" thread=\"7\">");
+    let tabbed = entry(
+        "<![LOG[one\ttwo]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" component=\"c\" type=\"1\" thread=\"7\">",
+    );
     let copied_text = crate::parser::row_text(&tabbed, &[0]);
     r.rule(
         "clipboard log text verbatim",
@@ -257,8 +276,10 @@ pub fn layout(r: &mut Report) {
 
     let stamp = (2026u16, 12u16, 17u16, 13u16, 45u16, 22u16);
     let shown = crate::locale::date_time(stamp);
-    let parts = crate::locale::date(stamp);    let clock = crate::locale::time(stamp);
-    let follows = shown == format!("{parts} {clock}") && !shown.contains('.') && !shown.contains("GMT");
+    let parts = crate::locale::date(stamp);
+    let clock = crate::locale::time(stamp);
+    let follows =
+        shown == format!("{parts} {clock}") && !shown.contains('.') && !shown.contains("GMT");
     r.rule(
         "date/time column form",
         follows,
@@ -331,7 +352,11 @@ pub fn follow(r: &mut Report) {
         f.write_all(b"<![LOG[second line]LOG]!><time=\"13:45:23.015+060\" date=\"12-17-2026\" type=\"1\" thread=\"1\">\n")
     });
     let added = read_more(&mut source).unwrap_or(0);
-    let texts = source.fresh.iter().map(|e| e.text.clone()).collect::<Vec<_>>();
+    let texts = source
+        .fresh
+        .iter()
+        .map(|e| e.text.clone())
+        .collect::<Vec<_>>();
     let second = source.fresh.first().map(|e| e.line_no).unwrap_or(0);
     r.rule(
         "follow reads only what was appended",
@@ -343,7 +368,9 @@ pub fn follow(r: &mut Report) {
     // The original read in 64 KiB blocks; this build reads what has been appended. What has to
     // hold either way is that an entry longer than that block still arrives whole.
     let big = temp.write("straddle.log", &format!("{}\n", "y".repeat(70_000)));
-    let long = Source::load(big).ok().and_then(|s| s.fresh.into_iter().next());
+    let long = Source::load(big)
+        .ok()
+        .and_then(|s| s.fresh.into_iter().next());
     let chars = long.map(|e| e.text.chars().count()).unwrap_or(0);
     r.rule(
         "chunk size",
@@ -382,7 +409,10 @@ pub fn files(r: &mut Report) {
     );
     let temp = Temp::new("files");
     let app_dir = temp.write("a.log", &format!("{MARKUP}\n"));
-    let other = temp.write("b.log", "<![LOG[second log]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">\n");
+    let other = temp.write(
+        "b.log",
+        "<![LOG[second log]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">\n",
+    );
     let mut app = TraceApp::new(Settings::default(), false, egui::Context::default(), None);
     app.open(vec![app_dir.clone()], false, false);
     let count = app.doc().entries.len();
@@ -391,7 +421,10 @@ pub fn files(r: &mut Report) {
         "selection after a load",
         selected_last && count == 1,
         json!(app.doc().selected),
-        format!("a log with {count} entry opens with row {:?} current", app.doc().selected),
+        format!(
+            "a log with {count} entry opens with row {:?} current",
+            app.doc().selected
+        ),
     );
     let title = app.window_title();
     r.rule(
@@ -403,7 +436,11 @@ pub fn files(r: &mut Report) {
     app.open(vec![other], true, false);
     r.eq(
         "merged window prefix",
-        json!(app.doc().title().starts_with("Merged: ").then_some("Merged: ").unwrap_or("a different prefix")),
+        json!(if app.doc().title().starts_with("Merged: ") {
+            "Merged: "
+        } else {
+            "a different prefix"
+        }),
         format!("two logs in one tab are titled {:?}", app.doc().title()),
     );
 

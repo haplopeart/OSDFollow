@@ -2,6 +2,10 @@
 //!
 //! The behaviour comes from the decompiled original (MECHANICS.md); this crate is the UI.
 
+// The checks build a Settings by taking the defaults and changing one field, which is the clearest
+// way to say "only this filter row is on"; and a stamp is a six-number tuple the original agrees on.
+#![allow(clippy::field_reassign_with_default, clippy::type_complexity)]
+
 mod check;
 mod dialogs;
 mod elevate;
@@ -21,6 +25,9 @@ use settings::Settings;
 
 /// The program's own name, in the title bar, the settings folder and the elevated restart.
 pub const NAME: &str = "OSDFollow";
+
+/// The name this build carries in the About dialog and `--version`. A label, not a feature flag.
+pub const EDITION: &str = "Angry Young Man";
 
 /// One row of the log list: a single line of Courier, like the original.
 pub const ROW_H: f32 = 19.0;
@@ -81,7 +88,6 @@ impl Doc {
     fn empty(&self) -> bool {
         self.sources.is_empty()
     }
-
 }
 
 #[derive(PartialEq)]
@@ -232,11 +238,7 @@ impl TraceApp {
             for entry in self.doc_mut().entries.iter_mut() {
                 entry.highlighted = settings.matches_highlight(entry);
             }
-            self.status = format!(
-                "{} added · {} entries",
-                added,
-                self.doc().entries.len()
-            );
+            self.status = format!("{} added · {} entries", added, self.doc().entries.len());
         }
         if let Some(err) = failed {
             // "The file %s either does not exist or could not be accessed."
@@ -435,10 +437,7 @@ impl TraceApp {
         let shown = self.settings.shown_columns();
         let doc = self.doc();
         let rows = self.visible(doc);
-        let text = crate::parser::clipboard_text(
-            rows.iter().map(|i| &doc.entries[*i]),
-            &shown,
-        );
+        let text = crate::parser::clipboard_text(rows.iter().map(|i| &doc.entries[*i]), &shown);
         if !text.is_empty() {
             self.ctx.copy_text(text);
             self.status = format!("{} entries copied to the clipboard", rows.len());
@@ -463,10 +462,7 @@ impl TraceApp {
             if case {
                 entry.raw.contains(&needle)
             } else {
-                entry
-                    .raw
-                    .to_lowercase()
-                    .contains(&needle.to_lowercase())
+                entry.raw.to_lowercase().contains(&needle.to_lowercase())
             }
         };
         let from = doc.selected.unwrap_or(usize::MAX);
@@ -522,7 +518,9 @@ impl TraceApp {
         let mut out = String::new();
         out.push_str("<!doctype html><meta charset=\"utf-8\"><title>");
         out.push_str(&html_escape(&doc.title()));
-        out.push_str("</title><style>body{font-family:'Courier New',monospace;font-size:10pt;margin:12mm}");
+        out.push_str(
+            "</title><style>body{font-family:'Courier New',monospace;font-size:10pt;margin:12mm}",
+        );
         out.push_str("table{border-collapse:collapse;width:100%}td{vertical-align:top;padding:0 4pt;white-space:pre-wrap}");
         out.push_str("thead th{text-align:left;border-bottom:1px solid #000}");
         out.push_str("@media print{thead{display:table-header-group}@page{size:A4 ");
@@ -615,7 +613,10 @@ fn read_more(source: &mut Source) -> std::io::Result<usize> {
     let mut added = 0;
     for line in lines {
         source.lines += 1;
-        if let Some(entry) = source.accumulator.push(line.trim_end_matches('\r'), source.lines) {
+        if let Some(entry) = source
+            .accumulator
+            .push(line.trim_end_matches('\r'), source.lines)
+        {
             source.fresh.push(entry);
             added += 1;
         }
@@ -661,6 +662,27 @@ fn elapsed_text(d: Duration) -> String {
 /// The original used Courier New; use it where installed, else egui's own monospace.
 /// Returns the file that was loaded, so `--mechanics-check` can report which font the log
 /// rows are actually drawn with.
+/// The window and taskbar icon, decoded from the same PNG `assets/make-icon.ps1` builds the shell
+/// icons from, so the window and the file can never disagree. An unreadable icon is not worth a
+/// failed start: the window simply keeps whatever the window layer would have used.
+fn window_icon() -> Option<std::sync::Arc<egui::IconData>> {
+    let bytes: &[u8] = include_bytes!("../assets/icon-32.png");
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info().ok()?;
+    let mut rgba = vec![0u8; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut rgba).ok()?;
+    // The window layer wants width*height*4 bytes of unmultiplied RGBA; anything else is a
+    // different asset than this function was written for.
+    (rgba.len() == info.width as usize * info.height as usize * 4).then(|| {
+        std::sync::Arc::new(egui::IconData {
+            rgba,
+            width: info.width,
+            height: info.height,
+        })
+    })
+}
+
 fn install_font(ctx: &egui::Context) -> Option<&'static str> {
     let mut fonts = egui::FontDefinitions::default();
     let mut loaded = None;
@@ -726,7 +748,11 @@ fn palette(dark: bool) -> egui::Visuals {
     v.selection.bg_fill = egui::Color32::from_rgb(0, 120, 215);
     v.selection.stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
     v.window_corner_radius = 0.0.into();
-    let text = if dark { grey(230) } else { egui::Color32::BLACK };
+    let text = if dark {
+        grey(230)
+    } else {
+        egui::Color32::BLACK
+    };
     for widget in [
         &mut v.widgets.noninteractive,
         &mut v.widgets.inactive,
@@ -769,8 +795,13 @@ fn apply_theme(ctx: &egui::Context, theme: settings::Theme) {
 /// and kept, and nothing is reported at all when there is no way to ask.
 fn system_theme(ctx: &egui::Context) -> Option<egui::Theme> {
     ctx.system_theme().or_else(|| {
-        locale::desktop_prefers_dark()
-            .map(|dark| if dark { egui::Theme::Dark } else { egui::Theme::Light })
+        locale::desktop_prefers_dark().map(|dark| {
+            if dark {
+                egui::Theme::Dark
+            } else {
+                egui::Theme::Light
+            }
+        })
     })
 }
 
@@ -870,6 +901,9 @@ fn main() -> eframe::Result {
             .with_active(false)
             .with_window_level(egui::WindowLevel::AlwaysOnBottom);
     }
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
         viewport,
         ..Default::default()
@@ -902,11 +936,9 @@ fn main() -> eframe::Result {
                     opened = true;
                 }
             }
-            if !opened {
-                if let Some(path) = sample_log() {
-                    // So the window is never empty on a first run.
-                    app.open(vec![path], false, false);
-                }
+            if !opened && let Some(path) = sample_log() {
+                // So the window is never empty on a first run.
+                app.open(vec![path], false, false);
             }
             app.draft = app.settings.clone();
             // Show one dialog from the command line, so its page can be checked like the

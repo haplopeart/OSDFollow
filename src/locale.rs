@@ -115,12 +115,12 @@ pub fn desktop_prefers_dark() -> Option<bool> {
 #[cfg(windows)]
 mod os {
     use super::Stamp;
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::SYSTEMTIME;
     use windows::Win32::Globalization::{
         DATE_SHORTDATE, GetDateFormatW, GetLocaleInfoW, GetTimeFormatW, LOCALE_SABBREVMONTHNAME1,
         LOCALE_USER_DEFAULT,
     };
+    use windows::core::PCWSTR;
 
     pub fn init() {}
 

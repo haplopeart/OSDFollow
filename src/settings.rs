@@ -61,7 +61,11 @@ pub const THEMES: [(Theme, &str); 3] = [
 
 impl Theme {
     pub fn label(self) -> &'static str {
-        THEMES.iter().find(|(t, _)| *t == self).map(|(_, l)| *l).unwrap_or("Light")
+        THEMES
+            .iter()
+            .find(|(t, _)| *t == self)
+            .map(|(_, l)| *l)
+            .unwrap_or("Light")
     }
 
     /// The palette to draw with. Resolved every frame, so `Follow OS` moves with the
@@ -161,12 +165,10 @@ fn config_dir_named(name: &str) -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| {
-            std::env::var_os("APPDATA")
-                .map(PathBuf::from)
-                .or_else(|| {
-                    std::env::var_os("HOME")
-                        .map(|h| PathBuf::from(h.to_string_lossy().into_owned()).join(".config"))
-                })
+            std::env::var_os("APPDATA").map(PathBuf::from).or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|h| PathBuf::from(h.to_string_lossy().into_owned()).join(".config"))
+            })
         });
     base.unwrap_or_else(|| PathBuf::from(".")).join(name)
 }
@@ -212,7 +214,11 @@ impl Settings {
         matches_highlight(entry, self)
     }
 
-    pub fn row_colors(&self, entry: &Entry, selected: bool) -> Option<(egui::Color32, egui::Color32)> {
+    pub fn row_colors(
+        &self,
+        entry: &Entry,
+        selected: bool,
+    ) -> Option<(egui::Color32, egui::Color32)> {
         row_colors(entry, self, selected)
     }
 
@@ -222,8 +228,9 @@ impl Settings {
     /// column array, so hiding a column hides it from the copy too.
     pub fn shown_columns(&self) -> Vec<usize> {
         (0..COLUMNS.len())
-            .filter(|i| (*i == 0 || self.show_details)
-                && self.column_state.get(*i).copied().unwrap_or(true))
+            .filter(|i| {
+                (*i == 0 || self.show_details) && self.column_state.get(*i).copied().unwrap_or(true)
+            })
             .collect()
     }
 }
@@ -427,10 +434,20 @@ pub fn row_colors(
         // only readable on a light one, so the text now follows the colour's brightness:
         // the default FFFF00 still gets black, exactly as the original.
         let bg = highlight_rgb(s);
-        return Some((bg, if is_light(bg) { egui::Color32::BLACK } else { egui::Color32::WHITE }));
+        return Some((
+            bg,
+            if is_light(bg) {
+                egui::Color32::BLACK
+            } else {
+                egui::Color32::WHITE
+            },
+        ));
     }
     match entry.severity {
-        Severity::Error => Some((egui::Color32::from_rgb(255, 0, 0), egui::Color32::from_rgb(255, 255, 0))),
+        Severity::Error => Some((
+            egui::Color32::from_rgb(255, 0, 0),
+            egui::Color32::from_rgb(255, 255, 0),
+        )),
         Severity::Warning => Some((egui::Color32::from_rgb(255, 255, 0), egui::Color32::BLACK)),
         Severity::Info => None,
     }
@@ -486,14 +503,23 @@ mod tests {
     #[test]
     fn a_decimal_highlight_word_matches_the_same_thread() {
         // `sub_1400035ec` reads "6580" as decimal AND hex; the decimal reading hits thread 6580.
-        assert!(matches_highlight(&entry("unrelated text", Some(6580)), &hl(&["6580"])));
+        assert!(matches_highlight(
+            &entry("unrelated text", Some(6580)),
+            &hl(&["6580"])
+        ));
     }
 
     #[test]
     fn a_hex_highlight_word_matches_by_its_hex_value() {
         // 0x19B4 = 6580. The `a`-`f` letters clear the decimal slot, hex survives.
-        assert!(matches_highlight(&entry("nothing", Some(6580)), &hl(&["19B4"])));
-        assert!(matches_highlight(&entry("nothing", Some(6580)), &hl(&["0x19B4"])));
+        assert!(matches_highlight(
+            &entry("nothing", Some(6580)),
+            &hl(&["19B4"])
+        ));
+        assert!(matches_highlight(
+            &entry("nothing", Some(6580)),
+            &hl(&["0x19B4"])
+        ));
     }
 
     #[test]
@@ -505,8 +531,14 @@ mod tests {
 
     #[test]
     fn non_numeric_and_unmatched_words_never_hit_the_thread() {
-        assert!(!matches_highlight(&entry("nothing", Some(6580)), &hl(&["error"])));
-        assert!(!matches_highlight(&entry("nothing", Some(6580)), &hl(&["999"])));
+        assert!(!matches_highlight(
+            &entry("nothing", Some(6580)),
+            &hl(&["error"])
+        ));
+        assert!(!matches_highlight(
+            &entry("nothing", Some(6580)),
+            &hl(&["999"])
+        ));
         // a row with no thread never matches a numeric word.
         assert!(!matches_highlight(&entry("nothing", None), &hl(&["6580"])));
     }
@@ -514,6 +546,9 @@ mod tests {
     #[test]
     fn the_word_can_still_match_the_text_alongside_the_thread() {
         // text match still wins when the thread is different.
-        assert!(matches_highlight(&entry("DISK full", Some(1)), &hl(&["disk"])));
+        assert!(matches_highlight(
+            &entry("DISK full", Some(1)),
+            &hl(&["disk"])
+        ));
     }
 }

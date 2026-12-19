@@ -1,0 +1,15 @@
+# Source is LF everywhere, so a Linux or macOS checkout is byte-identical to a Windows one and a
+# diff never shows a line-ending change.
+* text=auto eol=lf
+
+*.rs text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.exe binary
+*.zip binary

@@ -99,10 +99,7 @@ fn parse_time(s: &str) -> Option<(u32, u32, u32, u32)> {
         return None;
     }
     // The milliseconds and the zone offset are glued together: "015+060".
-    let cut = tail
-        .find(['+', '-'])
-        .unwrap_or(tail.len()
-            .min(3));
+    let cut = tail.find(['+', '-']).unwrap_or(tail.len().min(3));
     let ms = digits(&tail[..cut])?;
     Some((h, mi, se, ms))
 }
@@ -110,7 +107,10 @@ fn parse_time(s: &str) -> Option<(u32, u32, u32, u32)> {
 /// The `thread` attribute is a decimal id, sometimes written in hex.
 fn parse_thread(value: &str) -> Option<u32> {
     let value = value.trim();
-    match value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+    match value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))
+    {
         Some(hex) => u32::from_str_radix(hex, 16).ok(),
         None => digits(value),
     }
@@ -291,13 +291,15 @@ fn parse_markup(text: &str, attrs: &str) -> Option<Entry> {
         match key.as_str() {
             "time" => {
                 let (h, mi, s, ms) = parse_time(&value)?;
-                e.when_ms = Some(h as i64 * 3_600_000 + mi as i64 * 60_000 + s as i64 * 1_000 + ms as i64);
+                e.when_ms =
+                    Some(h as i64 * 3_600_000 + mi as i64 * 60_000 + s as i64 * 1_000 + ms as i64);
             }
             "date" => {
                 if let Some((mo, d, y)) = parse_date(&value) {
                     let time_of_day = e.when_ms.unwrap_or(0).rem_euclid(86_400_000);
-                    e.when_ms =
-                        Some(days_from_civil(y as i64, mo as i64, d as i64) * 86_400_000 + time_of_day);
+                    e.when_ms = Some(
+                        days_from_civil(y as i64, mo as i64, d as i64) * 86_400_000 + time_of_day,
+                    );
                 }
             }
             "component" => e.component = value,
@@ -530,10 +532,7 @@ pub fn row_text(entry: &Entry, shown: &[usize]) -> String {
 /// The clipboard text for a set of rows: the row text of each entry in order, joined by the
 /// **CRLF** at `0x1400357e4` (appended after every row at `0x140007446` in `sub_1400071d8`),
 /// handed over as `CF_UNICODETEXT` (`SetClipboardData(0xd)`).
-pub fn clipboard_text<'a>(
-    entries: impl Iterator<Item = &'a Entry>,
-    shown: &[usize],
-) -> String {
+pub fn clipboard_text<'a>(entries: impl Iterator<Item = &'a Entry>, shown: &[usize]) -> String {
     entries
         .map(|entry| row_text(entry, shown))
         .collect::<Vec<_>>()
@@ -617,7 +616,9 @@ impl LineAccumulator {
                     return Some(entry(e, first));
                 }
                 // Still open: keep the line, marker or no marker.
-                None if line.starts_with(OPEN) => self.open = Some((format!("{acc}\n{}", &line[OPEN.len()..]), first)),
+                None if line.starts_with(OPEN) => {
+                    self.open = Some((format!("{acc}\n{}", &line[OPEN.len()..]), first))
+                }
                 None => self.open = Some((format!("{acc}\n{line}"), first)),
             }
             return None;
@@ -670,6 +671,23 @@ fn to_crlf(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
+/// Re-parses a whole log.
+pub fn parse_all(text: &str) -> Vec<Entry> {
+    let mut acc = LineAccumulator::new();
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        if let Some(mut e) = acc.push(line, i + 1) {
+            // A multi-line entry keeps the line it started on.
+            if e.line_no == 0 {
+                e.line_no = i + 1;
+            }
+            out.push(e);
+        }
+    }
+    out.extend(acc.finish());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -718,8 +736,16 @@ mod tests {
 
     #[test]
     fn type_attribute_sets_severity() {
-        assert_eq!(parse_all("<![LOG[ok]LOG]!><time=\"1:2:3.4+0\" date=\"01-02-2026\" type=\"2\">")[0].severity, Severity::Warning);
-        assert_eq!(parse_all("<![LOG[ok]LOG]!><time=\"1:2:3.4+0\" date=\"01-02-2026\" type=\"3\">")[0].severity, Severity::Error);
+        assert_eq!(
+            parse_all("<![LOG[ok]LOG]!><time=\"1:2:3.4+0\" date=\"01-02-2026\" type=\"2\">")[0]
+                .severity,
+            Severity::Warning
+        );
+        assert_eq!(
+            parse_all("<![LOG[ok]LOG]!><time=\"1:2:3.4+0\" date=\"01-02-2026\" type=\"3\">")[0]
+                .severity,
+            Severity::Error
+        );
     }
 
     #[test]
@@ -766,7 +792,9 @@ mod tests {
 
     #[test]
     fn multi_line_entry_joins_with_crlf() {
-        let entries = parse_all("<![LOG[first line\nsecond line]LOG]!><time=\"1:1:2.0\" date=\"01-01-2026\" type=\"1\">");
+        let entries = parse_all(
+            "<![LOG[first line\nsecond line]LOG]!><time=\"1:1:2.0\" date=\"01-01-2026\" type=\"1\">",
+        );
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].text, "first line\r\nsecond line");
         assert_eq!(entries[0].line_no, 1);
@@ -795,12 +823,15 @@ mod tests {
             .find(|(_, number)| *number == 7)
             .map(|(name, _)| name);
         let Some(month) = month else { return };
-        let line = format!("Note.$$<$ZTIGather><$Wed {month} 17 13:45:22.015 2026 UTC><$thread=6580 (0x19B4)>");
+        let line = format!(
+            "Note.$$<$ZTIGather><$Wed {month} 17 13:45:22.015 2026 UTC><$thread=6580 (0x19B4)>"
+        );
         let e = &parse_all(&line)[0];
         assert_eq!(e.stamp(), Some((2026, 7, 17, 13, 45, 22)));
         // A name the locale does not know leaves the entry with no timestamp, as a failed
         // SystemTimeToFileTime did in the original.
-        let wrong = format!("Note.$$<$ZTIGather><$Wed Xyz 17 13:45:22.015 2026 UTC><$thread=1 (0x1)>");
+        let wrong =
+            "Note.$$<$ZTIGather><$Wed Xyz 17 13:45:22.015 2026 UTC><$thread=1 (0x1)>".to_string();
         assert_eq!(parse_all(&wrong)[0].stamp(), None);
     }
 
@@ -832,7 +863,11 @@ mod tests {
         let e = &parse_all("an error and a failover$$<$c><$t><$thread=1 (0x1)>")[0];
         assert_eq!(e.severity, Severity::Error);
         let e = &parse_all("copying files$$<$error.cxx><$t><$thread=1 (0x1)>")[0];
-        assert_eq!(e.severity, Severity::Info, "the tail is not part of the text");
+        assert_eq!(
+            e.severity,
+            Severity::Info,
+            "the tail is not part of the text"
+        );
     }
 
     #[test]
@@ -843,7 +878,8 @@ mod tests {
         assert_eq!(e.severity, Severity::Info);
         // ...but the old-format parser colours the same words yellow (keyword_severity
         // reaches the warn test at 0x1400024a3).
-        let e = &parse_all("failover requested, failed, warn the team$$<$c><$t><$thread=1 (0x1)>")[0];
+        let e =
+            &parse_all("failover requested, failed, warn the team$$<$c><$t><$thread=1 (0x1)>")[0];
         assert_eq!(e.severity, Severity::Warning);
     }
 
@@ -886,21 +922,4 @@ mod tests {
         assert!(e.text.ends_with("..."));
         assert_eq!(parse_all("short line")[0].text, "short line");
     }
-}
-
-/// Re-parses a whole log.
-pub fn parse_all(text: &str) -> Vec<Entry> {
-    let mut acc = LineAccumulator::new();
-    let mut out = Vec::new();
-    for (i, line) in text.lines().enumerate() {
-        if let Some(mut e) = acc.push(line, i + 1) {
-            // A multi-line entry keeps the line it started on.
-            if e.line_no == 0 {
-                e.line_no = i + 1;
-            }
-            out.push(e);
-        }
-    }
-    out.extend(acc.finish());
-    out
 }

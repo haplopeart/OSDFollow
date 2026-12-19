@@ -6,8 +6,8 @@ use std::time::Duration;
 use egui::{Align, Key, RichText, ScrollArea, Sense, Ui, ViewportCommand};
 use egui_extras::{Column, TableBuilder};
 
-use crate::{TraceApp, ROW_H};
 use crate::settings::{self, COLUMNS};
+use crate::{ROW_H, TraceApp};
 
 /// A command from a menu, a toolbar button or a shortcut, applied after the UI pass.
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -93,7 +93,13 @@ impl eframe::App for TraceApp {
                 // "Save As (Ctrl+S)" at 0x14005fb80.
                 ui.menu_button("File", |ui| {
                     item(ui, &mut cmd, "Open…", "Ctrl+O", Cmd::Open);
-                    item(ui, &mut cmd, "Open on Server…", "Ctrl+Shift+O", Cmd::OpenServer);
+                    item(
+                        ui,
+                        &mut cmd,
+                        "Open on Server…",
+                        "Ctrl+Shift+O",
+                        Cmd::OpenServer,
+                    );
                     ui.separator();
                     item(ui, &mut cmd, "Print…", "Ctrl+P", Cmd::Print);
                     item(ui, &mut cmd, "Preferences…", "", Cmd::Preferences);
@@ -122,7 +128,13 @@ impl eframe::App for TraceApp {
                     ui.separator();
                     item(ui, &mut cmd, "Copy to Clipboard", "Ctrl+C", Cmd::CopyLine);
                     // The original copies the selected line only; Copy All is this build's.
-                    item(ui, &mut cmd, "Copy All to Clipboard", "Ctrl+Shift+C", Cmd::CopyAll);
+                    item(
+                        ui,
+                        &mut cmd,
+                        "Copy All to Clipboard",
+                        "Ctrl+Shift+C",
+                        Cmd::CopyAll,
+                    );
                     ui.separator();
                     item(ui, &mut cmd, "Highlight…", "", Cmd::Highlight);
                     item(ui, &mut cmd, "Filter…", "", Cmd::Filter);
@@ -140,14 +152,22 @@ impl eframe::App for TraceApp {
                     item(
                         ui,
                         &mut cmd,
-                        if show_details { "Hide Details" } else { "Show Details" },
+                        if show_details {
+                            "Hide Details"
+                        } else {
+                            "Show Details"
+                        },
                         "Ctrl+H",
                         Cmd::Details,
                     );
                     item(
                         ui,
                         &mut cmd,
-                        if show_info { "Hide Info Pane" } else { "Show Info Pane" },
+                        if show_info {
+                            "Hide Info Pane"
+                        } else {
+                            "Show Info Pane"
+                        },
                         "Ctrl+I",
                         Cmd::InfoPane,
                     );
@@ -221,7 +241,13 @@ impl eframe::App for TraceApp {
                 );
                 tool(ui, &mut cmd, "Print", "Print (Ctrl+P)", Cmd::Print);
                 ui.separator();
-                tool(ui, &mut cmd, "Copy", "Copy to Clipboard (Ctrl+C)", Cmd::CopyLine);
+                tool(
+                    ui,
+                    &mut cmd,
+                    "Copy",
+                    "Copy to Clipboard (Ctrl+C)",
+                    Cmd::CopyLine,
+                );
                 tool(ui, &mut cmd, "Find", "Find (Ctrl+F)", Cmd::Find);
                 tool(ui, &mut cmd, "Highlight", "Highlight", Cmd::Highlight);
                 ui.separator();
@@ -345,10 +371,10 @@ impl eframe::App for TraceApp {
 
         crate::dialogs::show(self, &ctx, &mut cmd);
 
-        if let Some(i) = reopen {
-            if let Some(path) = self.settings.mru.get(i).cloned() {
-                self.open(vec![std::path::PathBuf::from(path)], false, false);
-            }
+        if let Some(i) = reopen
+            && let Some(path) = self.settings.mru.get(i).cloned()
+        {
+            self.open(vec![std::path::PathBuf::from(path)], false, false);
         }
         if let Some(i) = activate {
             self.active = i.min(self.docs.len() - 1);
@@ -389,7 +415,9 @@ impl TraceApp {
         let doc = &self.docs[self.active];
         if doc.empty() {
             ui.centered_and_justified(|ui| {
-                ui.label("Open a log file (Ctrl+O). Lines that keep growing are followed automatically.");
+                ui.label(
+                    "Open a log file (Ctrl+O). Lines that keep growing are followed automatically.",
+                );
             });
             return;
         }
@@ -424,11 +452,14 @@ impl TraceApp {
             table = table.column(column.at_least(60.0).resizable(true).clip(true));
         }
         if let Some(row) = self.jump {
-            table = table.scroll_to_row(row.min(visible.len().saturating_sub(1)), Some(Align::Center));
+            table = table.scroll_to_row(
+                row.min(visible.len().saturating_sub(1)),
+                Some(Align::Center),
+            );
         }
         let selected = doc.selected;
         let settings = &self.settings;
-        let previous = previous_timestamp(&visible, |i| doc.entries[i].when_ms);
+        let previous = previous_timestamp(visible, |i| doc.entries[i].when_ms);
         let table = table.header(24.0, |mut header| {
             for i in &shown {
                 header.col(|ui| {
@@ -620,11 +651,7 @@ fn previous_timestamp(
         last.push(running);
     }
     move |order| {
-        if order == 0 {
-            None
-        } else {
-            last[order - 1]
-        }
+        if order == 0 { None } else { last[order - 1] }
     }
 }
 

@@ -92,6 +92,22 @@ out of the repository and why.
 CMTrace is a Microsoft product. This project is not affiliated with or endorsed by Microsoft and
 ships no Microsoft code and no Microsoft binary.
 
+## Repository
+
+<https://github.com/haplopeart/OSDFollow> — source, issues, and releases.
+
+## Support this project
+
+OSDFollow is free and open source, and it stays that way. If it saves you time on a call, that helps
+keep it moving:
+
+- Patreon: <https://patreon.com/haplopeart>
+- Buy Me a Coffee: <https://buymeacoffee.com/haplopeart>
+
+Sponsorship buys you nothing extra: no features, no priority, no telemetry. It is listed in the
+About dialog because someone who uses this at 2am on a broken deployment machine might want it to
+exist next year.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

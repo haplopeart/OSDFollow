@@ -20,19 +20,21 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-mod measures;
 mod behaviour;
 mod look;
+mod measures;
 
 /// Where the sheet is looked for: the current folder, `app/` under it (Craft Anything's
 /// layout), the source folder this binary was built from, then the executable's own folder.
 fn sheet_path() -> Option<PathBuf> {
     let here = std::env::current_dir().ok();
     let manifest = option_env!("CARGO_MANIFEST_DIR").map(PathBuf::from);
-    let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-    for dir in [here.clone(), here.map(|d| d.join("app")), manifest, exe] {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
+    for dir in [here.clone(), manifest, exe] {
         let Some(dir) = dir else { continue };
         let path = dir.join("mechanics.json");
         if path.is_file() {
@@ -65,7 +67,11 @@ impl Sheet {
             .enumerate()
             .filter_map(|(i, v)| Some((v.get("name")?.as_str()?.to_owned(), i)))
             .collect();
-        Sheet { path, values, by_name }
+        Sheet {
+            path,
+            values,
+            by_name,
+        }
     }
 
     fn entry(&self, name: &str) -> Option<&Value> {
@@ -202,7 +208,9 @@ impl<'a> Report<'a> {
             .count();
         let mut counts: HashMap<&str, usize> = HashMap::new();
         for row in &self.rows {
-            *counts.entry(row["verdict"].as_str().unwrap_or("")).or_default() += 1;
+            *counts
+                .entry(row["verdict"].as_str().unwrap_or(""))
+                .or_default() += 1;
         }
         let report = json!({
             "version": 1,
@@ -226,7 +234,8 @@ impl<'a> Report<'a> {
         if let Some(parent) = out.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if let Err(err) = std::fs::write(out, serde_json::to_vec_pretty(&report).unwrap_or_default())
+        if let Err(err) =
+            std::fs::write(out, serde_json::to_vec_pretty(&report).unwrap_or_default())
         {
             println!("could not write {}: {err}", out.display());
             return 2;
@@ -234,7 +243,12 @@ impl<'a> Report<'a> {
         let bad: Vec<Value> = self
             .rows
             .iter()
-            .filter(|row| matches!(row["verdict"].as_str(), Some("differs") | Some("unknown name")))
+            .filter(|row| {
+                matches!(
+                    row["verdict"].as_str(),
+                    Some("differs") | Some("unknown name")
+                )
+            })
             .cloned()
             .collect();
         for row in &bad {
@@ -263,7 +277,10 @@ impl<'a> Report<'a> {
         println!("report: {}", out.display());
         let list = report["unmeasured"].as_array().cloned().unwrap_or_default();
         if !list.is_empty() {
-            println!("click-through worksheet: {}", worksheet(out, &list).display());
+            println!(
+                "click-through worksheet: {}",
+                worksheet(out, &list).display()
+            );
             println!(
                 "{} of them need a person at a window: {} with CMTrace open beside this program, {} with this program alone. No build, on GitHub or anywhere else, can settle those.",
                 s["needs a person to click through"].as_u64().unwrap_or(0),
@@ -272,11 +289,7 @@ impl<'a> Report<'a> {
                     - s["needs both programs open"].as_u64().unwrap_or(0),
             );
         }
-        if bad.is_empty() {
-            0
-        } else {
-            1
-        }
+        if bad.is_empty() { 0 } else { 1 }
     }
 }
 
@@ -349,7 +362,9 @@ fn worksheet(out: &Path, left: &[Value]) -> PathBuf {
             rows.len(),
             if rows.len() == 1 { "value" } else { "values" }
         ));
-        text.push_str("| Item | Group | What to compare | Same? | Notes |\n| --- | --- | --- | --- | --- |\n");
+        text.push_str(
+            "| Item | Group | What to compare | Same? | Notes |\n| --- | --- | --- | --- | --- |\n",
+        );
         for row in rows {
             text.push_str(&format!(
                 "| {} | {} | {} |  |  |\n",
@@ -366,7 +381,11 @@ fn worksheet(out: &Path, left: &[Value]) -> PathBuf {
         .filter(|row| !known.contains(&row["needs"].as_str().unwrap_or("")))
         .collect();
     if !odd.is_empty() {
-        text.push_str(&format!("## {} — {} values\n\n", NEEDS_UNCLASSIFIED, odd.len()));
+        text.push_str(&format!(
+            "## {} — {} values\n\n",
+            NEEDS_UNCLASSIFIED,
+            odd.len()
+        ));
         text.push_str("| Item | Group | What to compare | Why no rule reaches it | Same? |\n| --- | --- | --- | --- | --- |\n");
         for row in &odd {
             text.push_str(&format!(
@@ -400,21 +419,36 @@ const NEEDS_OTHER_BUILD: &str = "A build on the other platform";
 fn unmeasured(name: &str) -> (&'static str, &'static str) {
     match name {
         // Wording and layout known only from CMTrace's resources: its own window has to be opened.
-        "menu bar" | "File menu" | "Tools menu" | "Help menu" | "Highlight dialog controls"
-        | "highlight colour control" | "Filter Settings dialog" | "Find dialog"
-        | "Preferences pages" | "merge dialog labels" | "Entry Properties fields"
-        | "info pane rows" | "open on server prompt" | "update interval label"
+        "menu bar"
+        | "File menu"
+        | "Tools menu"
+        | "Help menu"
+        | "Highlight dialog controls"
+        | "highlight colour control"
+        | "Filter Settings dialog"
+        | "Find dialog"
+        | "Preferences pages"
+        | "merge dialog labels"
+        | "Entry Properties fields"
+        | "info pane rows"
+        | "open on server prompt"
+        | "update interval label"
         | "refresh interval label" => (
             NEEDS_BOTH,
             "window wording and layout taken from .rsrc strings and dialog templates, never from the shipped window",
         ),
         // The original's side of these is already on record, so only our window needs the look.
-        "toolbar order" | "Save As" | "info pane shape" | "info pane value forms"
+        "toolbar order"
+        | "Save As"
+        | "info pane shape"
+        | "info pane value forms"
         | "window arrangement menu" => (
             NEEDS_OURS_WINDOWS,
             "the original's side is already captured from its live window or is a decided difference",
         ),
-        "restart as administrator" | "already elevated check" | "declining the UAC prompt"
+        "restart as administrator"
+        | "already elevated check"
+        | "declining the UAC prompt"
         | "what the elevated copy reopens" => (
             NEEDS_OURS_WINDOWS,
             "elevation is added by this rebuild; the original never asks for rights, so there is nothing to compare it against",
@@ -437,15 +471,15 @@ fn unmeasured(name: &str) -> (&'static str, &'static str) {
         ),
         "clipboard info pane rule" => (
             NEEDS_BOTH,
-            "needs a click inside the info pane's edit in each program; the list copy path is measured, this branch is not"
+            "needs a click inside the info pane's edit in each program; the list copy path is measured, this branch is not",
         ),
         "clipboard selection walk" => (
             NEEDS_BOTH,
-            "the original copies every selected row at once, this program selects one at a time: the two behaviours have to be seen"
+            "the original copies every selected row at once, this program selects one at a time: the two behaviours have to be seen",
         ),
         "clipboard format" => (
             NEEDS_OURS_WINDOWS,
-            "the text handed to the clipboard is measured; its CF_UNICODETEXT payload only shows in a clipboard viewer after a paste"
+            "the text handed to the clipboard is measured; its CF_UNICODETEXT payload only shows in a clipboard viewer after a paste",
         ),
         _ => (
             NEEDS_UNCLASSIFIED,
@@ -466,7 +500,9 @@ pub fn run(out: &Path, shots: &[(String, PathBuf)]) -> i32 {
     crate::locale::init();
     let sheet = Sheet::load();
     if sheet.path.is_none() {
-        println!("mechanics.json was not found next to the program, in the current folder or in app/");
+        println!(
+            "mechanics.json was not found next to the program, in the current folder or in app/"
+        );
     }
     let mut report = Report::new(&sheet);
     measures::syntax(&mut report);
@@ -497,7 +533,8 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("shots")
             .join("mechanics-check.json");
-        let text = std::fs::read_to_string(&path).expect("run --mechanics-check to make the report");
+        let text =
+            std::fs::read_to_string(&path).expect("run --mechanics-check to make the report");
         let left = serde_json::from_str::<Value>(&text).unwrap()["unmeasured"].clone();
         let rows = left.as_array().unwrap();
         assert!(!rows.is_empty());
@@ -517,13 +554,28 @@ mod tests {
     /// so both windows have to be open; its elevation has no counterpart on macOS or Linux.
     #[test]
     fn who_has_to_click_through_what() {
-        for name in ["menu bar", "File menu", "Tools menu", "Help menu", "Find dialog", "Preferences pages"] {
+        for name in [
+            "menu bar",
+            "File menu",
+            "Tools menu",
+            "Help menu",
+            "Find dialog",
+            "Preferences pages",
+        ] {
             assert_eq!(unmeasured(name).0, NEEDS_BOTH, "{name}");
         }
-        for name in ["toolbar order", "Save As", "info pane shape", "info pane value forms"] {
+        for name in [
+            "toolbar order",
+            "Save As",
+            "info pane shape",
+            "info pane value forms",
+        ] {
             assert_eq!(unmeasured(name).0, NEEDS_OURS_WINDOWS, "{name}");
         }
         assert_eq!(unmeasured("elevation on macOS").0, NEEDS_OURS_MACOS);
-        assert_eq!(unmeasured("elevation on Linux and the BSDs").0, NEEDS_OURS_LINUX);
+        assert_eq!(
+            unmeasured("elevation on Linux and the BSDs").0,
+            NEEDS_OURS_LINUX
+        );
     }
 }

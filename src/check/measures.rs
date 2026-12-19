@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::check::Report;
 use crate::parser::{
-    column_text, keyword_severity, mentions_fail, parse_all, plain_severity, Entry, Format,
-    Severity,
+    Entry, Format, Severity, column_text, keyword_severity, mentions_fail, parse_all,
+    plain_severity,
 };
 use crate::settings::Settings;
 
@@ -26,7 +26,10 @@ fn hex(c: egui::Color32) -> String {
 /// The first entry of a fixture, or a clearly-empty one so the probe reports a difference
 /// instead of stopping.
 fn one(text: &str) -> Entry {
-    parse_all(text).into_iter().next().unwrap_or_else(|| Entry::new("<the fixture made no entry>"))
+    parse_all(text)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| Entry::new("<the fixture made no entry>"))
 }
 
 /// A markup line with the given message and `type`, as a ConfigMgr log writes it.
@@ -41,11 +44,13 @@ pub fn syntax(r: &mut Report) {
     let e = one(&good);
     r.eq(
         "entry open marker",
-        json!(if e.text == "Property(s) successfully imported" && e.has_attributes {
-            "<![LOG["
-        } else {
-            "the marker at the start of a line is not recognised"
-        }),
+        json!(
+            if e.text == "Property(s) successfully imported" && e.has_attributes {
+                "<![LOG["
+            } else {
+                "the marker at the start of a line is not recognised"
+            }
+        ),
         format!("`{good}` reads as the entry text {:?}", e.text),
     );
     let glued = one(&format!("x{good}"));
@@ -59,19 +64,28 @@ pub fn syntax(r: &mut Report) {
     let close = one("<![LOG[a]LOG]!>b]LOG]!> <time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\">");
     r.eq(
         "entry close marker",
-        json!(if close.text == "a" { "]LOG]!>" } else { "the first closer does not end the text" }),
-        format!("`<![LOG[a]LOG]!>b]LOG]!> c` gives the text {:?}", close.text),
+        json!(if close.text == "a" {
+            "]LOG]!>"
+        } else {
+            "the first closer does not end the text"
+        }),
+        format!(
+            "`<![LOG[a]LOG]!>b]LOG]!> c` gives the text {:?}",
+            close.text
+        ),
     );
 
     let no_type = one("<![LOG[note]LOG]!> written by hand");
     let with_type = one(&line("note", "1"));
     r.eq(
         "attributes only with quote before type",
-        json!(if !with_type.component.is_empty() && no_type.text.ends_with("written by hand") {
-            "\" type=\""
-        } else {
-            "the quote before type is not what decides it"
-        }),
+        json!(
+            if !with_type.component.is_empty() && no_type.text.ends_with("written by hand") {
+                "\" type=\""
+            } else {
+                "the quote before type is not what decides it"
+            }
+        ),
         format!(
             "with the attributes the component reads {:?}; without them the raw line is kept: {:?}",
             with_type.component, no_type.text
@@ -102,7 +116,9 @@ pub fn syntax(r: &mut Report) {
             .to_owned(),
     );
 
-    let joined = one("<![LOG[first line\nsecond line]LOG]!><time=\"1:1:2.0\" date=\"01-01-2026\" type=\"1\">");
+    let joined = one(
+        "<![LOG[first line\nsecond line]LOG]!><time=\"1:1:2.0\" date=\"01-01-2026\" type=\"1\">",
+    );
     r.eq(
         "multi-line join",
         json!(if joined.text == "first line\r\nsecond line" {
@@ -144,7 +160,10 @@ pub fn syntax(r: &mut Report) {
     let bare = decode_text("Unicode log line", &[], false);
     r.eq(
         "byte order marks",
-        json!(if utf16 == "Unicode log line" && utf8 == "Unicode log line" && bare == "Unicode log line" {
+        json!(if utf16 == "Unicode log line"
+            && utf8 == "Unicode log line"
+            && bare == "Unicode log line"
+        {
             "FF FE = UTF-16, EF BB BF = UTF-8"
         } else {
             "one of the two marks is not handled"
@@ -166,7 +185,9 @@ pub fn syntax(r: &mut Report) {
         ),
     );
 
-    let legacy = one("~Copying the file.$$<$ZTIGather><$12-17-2026 09:15:12.001+06000><$thread=6580 (0x19B4)>  ");
+    let legacy = one(
+        "~Copying the file.$$<$ZTIGather><$12-17-2026 09:15:12.001+06000><$thread=6580 (0x19B4)>  ",
+    );
     r.rule(
         "legacy line",
         legacy.component == "ZTIGather"
@@ -186,8 +207,13 @@ pub fn syntax(r: &mut Report) {
     let no_group = one("~just a note.$$<one><two>");
     r.rule(
         "legacy line trims",
-        trimmed.text == "done" && tilde.text == "run." && no_group.text == "~just a note.$$<one><two>",
-        json!(format!("{:?} / {:?} / {:?}", trimmed.text, tilde.text, no_group.text)),
+        trimmed.text == "done"
+            && tilde.text == "run."
+            && no_group.text == "~just a note.$$<one><two>",
+        json!(format!(
+            "{:?} / {:?} / {:?}",
+            trimmed.text, tilde.text, no_group.text
+        )),
         "trailing spaces and tildes go in one loop; a leading tilde only goes with three groups",
     );
 
@@ -198,7 +224,10 @@ pub fn syntax(r: &mut Report) {
         } else {
             format!("the text came out as {:?}", legacy.text)
         }),
-        format!("the legacy line above reads as {:?} in the Log Text column", legacy.text),
+        format!(
+            "the legacy line above reads as {:?} in the Log Text column",
+            legacy.text
+        ),
     );
 
     let numeric = one("noted.$$<$c><$12-17-2026 09:15:12.001+06000><$thread=1 (0x1)>");
@@ -320,12 +349,20 @@ pub fn severity(r: &mut Report) {
     let info = one(&line("ok", "1"));
     r.eq(
         "type attribute -> warning",
-        json!(if warn.severity == Severity::Warning { 2 } else { 0 }),
+        json!(if warn.severity == Severity::Warning {
+            2
+        } else {
+            0
+        }),
         format!("type=\"2\" colours as {}", sev(warn.severity)),
     );
     r.eq(
         "type attribute -> error",
-        json!(if err.severity == Severity::Error { 3 } else { 0 }),
+        json!(if err.severity == Severity::Error {
+            3
+        } else {
+            0
+        }),
         format!("type=\"3\" colours as {}", sev(err.severity)),
     );
     r.rule(
@@ -369,29 +406,33 @@ pub fn severity(r: &mut Report) {
 
     r.eq(
         "keyword -> error",
-        json!(if keyword_severity("an error here") == Some(Severity::Error)
-            && keyword_severity("the copy failed") == Some(Severity::Error)
-            && keyword_severity("failover only") == None
-        {
-            "error"
-        } else {
-            "the error keyword rule changed"
-        }),
+        json!(
+            if keyword_severity("an error here") == Some(Severity::Error)
+                && keyword_severity("the copy failed") == Some(Severity::Error)
+                && keyword_severity("failover only").is_none()
+            {
+                "error"
+            } else {
+                "the error keyword rule changed"
+            }
+        ),
         "an old-format line goes red on `error`, or on `fail` when it does not also say failover"
             .to_owned(),
     );
     r.eq(
         "keyword -> warning",
-        json!(if keyword_severity("please warn the operator") == Some(Severity::Warning) {
-            "warn"
-        } else {
-            "the warn keyword rule changed"
-        }),
+        json!(
+            if keyword_severity("please warn the operator") == Some(Severity::Warning) {
+                "warn"
+            } else {
+                "the warn keyword rule changed"
+            }
+        ),
         "`warn` turns an old-format line yellow".to_owned(),
     );
     r.eq(
         "failover alone",
-        json!(if keyword_severity("a failover was attempted") == None {
+        json!(if keyword_severity("a failover was attempted").is_none() {
             "no colour"
         } else {
             "failover alone is coloured"
@@ -420,7 +461,7 @@ pub fn severity(r: &mut Report) {
 
     // The two keyword rules differ on one line, which is the point of keeping both.
     let differs = keyword_severity("failover, failed, warn") == Some(Severity::Warning)
-        && plain_severity("failover, failed, warn") == None;
+        && plain_severity("failover, failed, warn").is_none();
     r.rule(
         "plain-file keyword order",
         differs,
@@ -468,8 +509,7 @@ pub fn colours(r: &mut Report) {
     r.eq(
         "warning text",
         json!(hex(wfg)),
-        "the original used COLOR_WINDOWTEXT, which is black in the palette it drew with"
-            .to_owned(),
+        "the original used COLOR_WINDOWTEXT, which is black in the palette it drew with".to_owned(),
     );
 
     r.eq(
@@ -490,7 +530,8 @@ pub fn colours(r: &mut Report) {
         "highlight word matched against",
         lit.matches_highlight(&marked),
         json!("the word in the Log Text marks the row"),
-        "the stored word \"disk\" paints the entry whose Log Text says \"the disk is full\"".to_owned(),
+        "the stored word \"disk\" paints the entry whose Log Text says \"the disk is full\""
+            .to_owned(),
     );
     r.note(
         "highlight background source",
@@ -507,11 +548,13 @@ pub fn colours(r: &mut Report) {
     );
     r.eq(
         "highlight row text",
-        json!(if crate::settings::highlight_rgb(&lit) == egui::Color32::YELLOW {
-            "black on a light highlight colour, white on a dark one"
-        } else {
-            "the contrast rule changed"
-        }),
+        json!(
+            if crate::settings::highlight_rgb(&lit) == egui::Color32::YELLOW {
+                "black on a light highlight colour, white on a dark one"
+            } else {
+                "the contrast rule changed"
+            }
+        ),
         "the stored default is a light colour, so the text on it is black, as the original's"
             .to_owned(),
     );
@@ -519,12 +562,28 @@ pub fn colours(r: &mut Report) {
     // Which rule wins when several apply, in the order the original tested them.
     let order = [
         ("selected", s.row_colors(&err, true).is_none()),
-        ("highlighted", s.row_colors(&marked, false).is_some_and(|(bg, _)| bg == crate::settings::highlight_rgb(&lit))),
-        ("error", s.row_colors(&err, false).is_some_and(|(bg, _)| bg == egui::Color32::RED)),
-        ("warning", s.row_colors(&warn, false).is_some_and(|(bg, _)| bg == egui::Color32::YELLOW)),
+        (
+            "highlighted",
+            s.row_colors(&marked, false)
+                .is_some_and(|(bg, _)| bg == crate::settings::highlight_rgb(&lit)),
+        ),
+        (
+            "error",
+            s.row_colors(&err, false)
+                .is_some_and(|(bg, _)| bg == egui::Color32::RED),
+        ),
+        (
+            "warning",
+            s.row_colors(&warn, false)
+                .is_some_and(|(bg, _)| bg == egui::Color32::YELLOW),
+        ),
         ("ordinary", s.row_colors(&info, false).is_none()),
     ];
-    let order_text = order.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", then ");
+    let order_text = order
+        .iter()
+        .map(|(n, _)| *n)
+        .collect::<Vec<_>>()
+        .join(", then ");
     r.eq(
         "colour test order",
         json!(order_text),
@@ -557,11 +616,13 @@ pub fn colours(r: &mut Report) {
     );
     r.eq(
         "warning and error rows in dark",
-        json!(if row_bg(&s, &warn) == "#FFFF00" && row_bg(&s, &err) == "#FF0000" {
-            "unchanged: black on yellow, yellow on red"
-        } else {
-            "the two colours now follow the theme"
-        }),
+        json!(
+            if row_bg(&s, &warn) == "#FFFF00" && row_bg(&s, &err) == "#FF0000" {
+                "unchanged: black on yellow, yellow on red"
+            } else {
+                "the two colours now follow the theme"
+            }
+        ),
         "the row painter hard-codes them, so a dark theme leaves them alone".to_owned(),
     );
 }

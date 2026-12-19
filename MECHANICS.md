@@ -371,6 +371,14 @@ program with administrator rights (they had added it to their own earlier rebuil
 below is evidence about CMTrace; it is this rebuild's own behaviour, listed so the two are
 never confused.
 
+### About dialog (added 2026-12-19)
+
+The original's About box is a fixed resource string. This one prints the version from
+`CARGO_PKG_VERSION` instead of a number typed into the interface, so the version a person reads is the
+version of the binary they are running, and it carries two links: this project's repository, and the
+person's own sponsorship pages. Neither buys a feature, a priority or a telemetry hook; the README says
+the same thing in the same words.
+
 ### Theme modes (asked for again on 2026-12-18)
 
 CMTrace has no theme setting of any kind: `sub_140004ad8` calls `GetSysColor` while it draws

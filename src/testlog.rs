@@ -30,8 +30,6 @@ impl Kind {
             _ => None,
         }
     }
-
-    
 }
 
 /// Text, severity and component rotate through these, so a file of any length still shows the
@@ -39,9 +37,18 @@ impl Kind {
 const MESSAGES: &[(&str, u32)] = &[
     (" gathered 128 properties", 1),
     ("Starting the task sequence engine", 1),
-    ("The following warning was returned by WMI: 8021 - invalid class", 2),
-    ("Unable to determine the role of this computer. This is probably not a failure.", 1),
-    ("Could not connect to the distribution point: the connection failed", 3),
+    (
+        "The following warning was returned by WMI: 8021 - invalid class",
+        2,
+    ),
+    (
+        "Unable to determine the role of this computer. This is probably not a failure.",
+        1,
+    ),
+    (
+        "Could not connect to the distribution point: the connection failed",
+        3,
+    ),
     ("Failover cluster lookup succeeded, 0 clusters found", 1),
     ("Copying the package to the cache", 1),
     ("Access is denied reading the source directory", 3),
@@ -50,15 +57,21 @@ const MESSAGES: &[(&str, u32)] = &[
 ];
 
 const COMPONENTS: &[&str] = &["TSManager", "ZTIGather", "LSUSSClient", "LDISM", "Viewer"];
-const FILES: &[&str] = &["tsmanager.exe", "gather.vbs:118", "main.rs:1", "ldism.exe", "test.log:8"];
+const FILES: &[&str] = &[
+    "tsmanager.exe",
+    "gather.vbs:118",
+    "main.rs:1",
+    "ldism.exe",
+    "test.log:8",
+];
 const THREADS: &[u32] = &[4012, 5188, 6580, 7724];
 
 /// One markup entry, in the shape `sample.log` uses: text inside the markers, attributes after.
 fn markup(out: &mut String, text: &str, kind: u32, i: usize) {
-    let _ = write!(
+    let _ = writeln!(
         out,
         "<![LOG[{text}]LOG]!><time=\"{h:02}:{m:02}:{s:02}.{ms:03}+000\" date=\"{mo:02}-{d:02}-{y}\" \
-         component=\"{c}\" context=\"\" type=\"{kind}\" thread=\"{t}\" file=\"{f}:{n}\">\n",
+         component=\"{c}\" context=\"\" type=\"{kind}\" thread=\"{t}\" file=\"{f}:{n}\">",
         h = (i / 3600) % 24,
         m = (i / 60) % 60,
         s = i % 60,
@@ -77,9 +90,9 @@ fn markup(out: &mut String, text: &str, kind: u32, i: usize) {
 /// the `<`, which is why every group here begins with `$`.
 fn legacy(out: &mut String, text: &str, i: usize) {
     let t = THREADS[i % THREADS.len()];
-    let _ = write!(
+    let _ = writeln!(
         out,
-        "{text}$$<${c}><${mo:02}-{d:02}-{y} {h:02}:{m:02}:{s:02}.{ms:03}+00000><$thread={t} (0x{t:X})>\n",
+        "{text}$$<${c}><${mo:02}-{d:02}-{y} {h:02}:{m:02}:{s:02}.{ms:03}+00000><$thread={t} (0x{t:X})>",
         c = COMPONENTS[i % COMPONENTS.len()],
         mo = 12,
         d = 17 + i % 8,
@@ -111,7 +124,10 @@ fn edge_cases(out: &mut String, kind: Kind) {
         }
         Kind::Legacy => {
             // One leading `~` is dropped; trailing spaces and `~` go in any order.
-            let _ = write!(out, "~Dropped tilde.$$<$Viewer><$12-17-2026 09:15:12.001+00000><$thread=6580 (0x19B4)>  ~ \n");
+            let _ = writeln!(
+                out,
+                "~Dropped tilde.$$<$Viewer><$12-17-2026 09:15:12.001+00000><$thread=6580 (0x19B4)>  ~ "
+            );
             // Fewer than three groups: the whole line is the text, no attributes.
             out.push_str("A legacy line with only one group.$$<$Viewer>\n");
         }
@@ -197,19 +213,34 @@ mod tests {
         let entries = crate::parser::parse_all(&text);
         assert!(entries.len() > 20, "got {}", entries.len());
         // The first line fixes the format, and it is markup.
-        assert_eq!(crate::parser::Format::detect(text.lines().next().unwrap()), crate::parser::Format::Markup);
+        assert_eq!(
+            crate::parser::Format::detect(text.lines().next().unwrap()),
+            crate::parser::Format::Markup
+        );
         // The long raw line is capped at 8192 characters ending in dots, as the reader does.
-        let long = entries.iter().find(|e| e.text.len() > 8000).expect("the long row");
+        let long = entries
+            .iter()
+            .find(|e| e.text.len() > 8000)
+            .expect("the long row");
         assert_eq!(long.text.chars().count(), 8192);
         assert!(long.text.ends_with("..."));
         // The two-line entry is joined with CRLF, and severity 3 is an error row.
-        let joined = entries.iter().find(|e| e.text.contains("\r\n")).expect("the joined row");
-        assert!(joined.text.starts_with("This entry is spread over two lines"));
+        let joined = entries
+            .iter()
+            .find(|e| e.text.contains("\r\n"))
+            .expect("the joined row");
+        assert!(
+            joined
+                .text
+                .starts_with("This entry is spread over two lines")
+        );
         assert!(entries.iter().any(|e| e.kind == Some(3)));
         // An entry with no `" type="` after the marker keeps its raw text.
-        assert!(entries
-            .iter()
-            .any(|e| !e.has_attributes && e.text.contains("no attributes at all")));
+        assert!(
+            entries
+                .iter()
+                .any(|e| !e.has_attributes && e.text.contains("no attributes at all"))
+        );
     }
 
     #[test]
@@ -217,24 +248,45 @@ mod tests {
         let text = build(Kind::Legacy, 12);
         let entries = crate::parser::parse_all(&text);
         let with_groups: Vec<_> = entries.iter().filter(|e| e.has_attributes).collect();
-        assert!(with_groups.len() >= 12, "only {} lines read their groups", with_groups.len());
+        assert!(
+            with_groups.len() >= 12,
+            "only {} lines read their groups",
+            with_groups.len()
+        );
         let first = with_groups.first().unwrap();
-        assert!(THREADS.contains(&first.thread.unwrap()), "thread {:?}", first.thread);
-        assert!(COMPONENTS.contains(&first.component.as_str()), "component {}", first.component);
+        assert!(
+            THREADS.contains(&first.thread.unwrap()),
+            "thread {:?}",
+            first.thread
+        );
+        assert!(
+            COMPONENTS.contains(&first.component.as_str()),
+            "component {}",
+            first.component
+        );
         assert!(first.stamp().is_some(), "the timestamp did not read");
         // The leading `~` is dropped and the trailing spaces and `~` go with it.
-        let trimmed = entries.iter().find(|e| e.text.contains("Dropped tilde")).unwrap();
+        let trimmed = entries
+            .iter()
+            .find(|e| e.text.contains("Dropped tilde"))
+            .unwrap();
         assert_eq!(trimmed.text, "Dropped tilde.");
         // The deliberately short group list keeps the whole line as its text.
-        assert!(entries
-            .iter()
-            .any(|e| !e.has_attributes && e.text.starts_with("A legacy line with only one group")));
+        assert!(
+            entries
+                .iter()
+                .any(|e| !e.has_attributes
+                    && e.text.starts_with("A legacy line with only one group"))
+        );
     }
 
     #[test]
     fn a_generated_mixed_file_stays_markup_because_of_line_one() {
         let text = build(Kind::Mixed, 15);
-        assert_eq!(crate::parser::Format::detect(text.lines().next().unwrap()), crate::parser::Format::Markup);
+        assert_eq!(
+            crate::parser::Format::detect(text.lines().next().unwrap()),
+            crate::parser::Format::Markup
+        );
         assert_eq!(Kind::parse("MIXED"), Some(Kind::Mixed));
         assert_eq!(Kind::parse("nope"), None);
     }

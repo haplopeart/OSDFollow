@@ -708,7 +708,12 @@ mod tests {
         // The column is the machine's own format (see `locale`), so the stamp behind it is
         // what is checked here: no milliseconds and no zone reach it.
         assert_eq!(e.stamp(), Some((2026, 12, 17, 13, 45, 22)));
-        assert!(e.date_time_display().contains("2026"));
+        // The column is exactly the locale's rendering of that stamp, whatever shape the machine's
+        // short date and long time happen to have.
+        assert_eq!(
+            e.date_time_display(),
+            crate::locale::date_time((2026, 12, 17, 13, 45, 22))
+        );
         assert_eq!(e.severity, Severity::Info);
         assert!(e.has_attributes);
     }

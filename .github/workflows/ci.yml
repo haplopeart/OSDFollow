@@ -31,7 +31,9 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
 
   # The tests are the behaviour claims. They run everywhere the code claims to build, so a claim about
-  # Linux or macOS is checked by a machine rather than by the source text compiling.
+  # Linux or macOS is checked by a machine rather than by the source text compiling. Note what this
+  # has already caught once: two tests asserted a four-digit year, which is locale data rather than a
+  # rule, and a build container running the C locale answered `12/17/26`.
   test:
     strategy:
       fail-fast: false
@@ -39,7 +41,10 @@ jobs:
         include:
           - os: windows-latest
           - os: ubuntu-latest
-          - os: macos-14
+          # The first run's macOS job was cancelled by the runner infrastructure with "configuration
+          # macos-14-arm64-us-default is not supported" and passed on the retry, so this asks for
+          # whatever GitHub calls current rather than pinning a number that infrastructure may drop.
+          - os: macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

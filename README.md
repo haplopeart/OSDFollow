@@ -5,6 +5,9 @@ Configuration Manager. It reads `<![LOG[ ... ]LOG]!>` markup logs, the older `$$
 text, following the original's rules for row colours, highlighting, filtering and columns.
 Written in Rust with [egui](https://github.com/emilk/egui) / eframe, so it builds outside Windows too.
 
+The current edition is **Angry Young Man**; the About dialog shows the exact version of the build you
+are running.
+
 ![Light theme](shots/light2.png)
 ![Dark theme](shots/dark.png)
 

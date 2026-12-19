@@ -125,6 +125,8 @@
     { "name": "dark log list background", "group": "appearance (added, not in CMTrace)", "value": "#181818", "estimated": true },
     { "name": "warning and error rows in dark", "group": "appearance (added, not in CMTrace)", "value": "unchanged: black on yellow, yellow on red", "source": "hard-coded at 0x140004bdd-0x140004bf5, so they do not follow the theme" },
     { "name": "highlight row text", "group": "appearance (added, not in CMTrace)", "value": "black on a light highlight colour, white on a dark one", "source": "the original always used GetSysColor(8) black at 0x140004bd0; the contrast rule is this rebuild's" },
-    { "name": "picture one theme", "group": "appearance (added, not in CMTrace)", "value": "--screenshot out.png --theme dark|light|system", "source": "this rebuild, same mechanism as --dialog" }
+    { "name": "picture one theme", "group": "appearance (added, not in CMTrace)", "value": "--screenshot out.png --theme dark|light|system", "source": "this rebuild, same mechanism as --dialog" },
+    { "name": "Error Lookup asks Windows", "group": "ui", "value": "FormatMessageW first, then a short built-in list for the WMI codes FormatMessageW cannot reach and for non-Windows builds; `Error not found` for anything neither holds", "source": "FormatMessageW is an import of the original (name at 0x14003a024); the built-in list is this rebuild's" },
+    { "name": "Error Lookup number base", "group": "ui", "value": "`0x` means hex, a plain number means decimal, and the answer prints the code in hex so the reading applied is visible", "source": "this rebuild's reading of the original's own label (string at 0x14005f244); the instruction that turns the box's text into a number was never decompiled" }
   ]
 }

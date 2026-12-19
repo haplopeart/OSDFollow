@@ -351,6 +351,10 @@ OSDFollow) when the new one has no file yet, so an upgrade keeps saved settings.
   original on Windows, the desktop locale's `%x`/`%X` elsewhere. A locale's Windows strings and
   the same locale's C-library strings can still differ in small ways (en-US Windows writes
   `12/17/2026 9:15:12 AM`, glibc writes `12/17/2026 09:15:12 AM`); no format table is baked in.
+  One consequence of asking rather than formatting: in the `C` and `POSIX` locales, which a build
+  container or a bare server has, glibc's `%x` is `12/17/26`, a two-digit year. That is what the
+  rule produces, so the tests assert the shape (short date, one space, long time, no milliseconds)
+  rather than the width of the year.
 * The old-format timestamp shape at `0x140035120` is parsed (`parser.rs::legacy_timestamp_named`), and its month names come from the running system the way they came from Windows for the original. `sub_140008c0c` builds the original's table once, at log-window creation: it walks the nine locale ids stored at `0x1400359e0` — `0x800` (the machine's own), `0x804` and `0x404` (Chinese), `0x409` (English), `0x40c` (French), `0x407` (German), `0x11` (Japanese), `0x19` (Russian), `0x40a` (Spanish) — and asks each for `GetLocaleInfoW(lcid, 0x44 + i)` while `i < 0xd`. `0x44` is `LOCALE_SABBREVMONTHNAME1`, so the table holds the **twelve short names only**: the long ones sit at `0x38` (`LOCALE_SMONTHNAME1`) and are never asked for, so `December` is not a month and such a line keeps an empty Date/Time cell. An id the system cannot answer returns 0 and the walk moves on; the thirteenth ask (`0x44 + 12 = 0x50`) returns an empty string, stored against month 13 where no log token can reach it. `locale.rs::month_names` does the same walk on Windows and, off Windows, the same walk over the nine matching C locales with `%b`. Like the original the match is exact-case, because the token is hashed without being lowered (`0x140002772`), and a name the system does not know leaves the entry with no timestamp. Correcting two earlier notes here: that branch is not dead code (it is reached from `sub_1400022bc` at `0x14000270d` whenever the numeric shape's guard fails), and the table is **not** short-and-long — the long names are not in it. The month names that do sit in the shipped file, at `0x14002f73c` and `0x14002f8e8` next to the weekdays, `AM`/`PM` and `MM/dd/yy`, are the C runtime's own default-locale data and no parser code reads them.
 * The Time filter row takes what you type: a full `MM-DD-YYYY HH:MM:SS` is compared as a
   timestamp, a bare `HH:MM:SS` as a time of day. The original always compares whole
@@ -378,6 +382,19 @@ The original's About box is a fixed resource string. This one prints the version
 version of the binary they are running, and it carries two links: this project's repository, and the
 person's own sponsorship pages. Neither buys a feature, a priority or a telemetry hook; the README says
 the same thing in the same words.
+
+### Error Lookup number base (decided 2026-12-19)
+
+The box invites `Enter a decimal or 0x hex code`, which is the original's own string at
+`0x14005f244`. What the original does with the characters was never decompiled: `FormatMessageW` is one
+of its imports (the name sits at `0x14003a024`), but the instruction that turns the box's text into a
+number is not in `MECHANICS.md`, and the binary is no longer on this machine to ask again. So this
+rebuild follows its own label: `0x` means base 16, anything else means base 10, and the answer always
+prints the code in hex (`0x00000046  The specified port is unknown.`), which is the one place a person
+can see which reading was applied. Typing `70` therefore looks up 70, not 112.
+
+Anyone who runs the original should type `70` and `0x70` into its Error Lookup box and write the two
+answers here. If they disagree with this, change this section and the code together, not the label.
 
 ### Theme modes (asked for again on 2026-12-18)
 

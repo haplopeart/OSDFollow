@@ -382,14 +382,15 @@ mod tests {
 
     #[test]
     fn a_stamp_always_gets_both_halves() {
-        // The exact shape is the machine's locale, so only the invariants are asserted here:
-        // the year, the seconds and no milliseconds, whatever the format turns out to be.
-        let shown = date_time((2026, 12, 17, 13, 45, 22));
-        assert!(shown.contains("2026"), "{shown}");
+        // What the column promises is a shape, not a format: the machine's short date, one space,
+        // the machine's long time. Asserting the year's width would assert this machine's locale
+        // data, and in the C locale `%x` is a two-digit year, which is still correct.
+        let when = (2026, 12, 17, 13, 45, 22);
+        let (shown, d, t) = (date_time(when), date(when), time(when));
+        assert_eq!(shown, format!("{d} {t}"), "{shown}");
+        assert!(!d.is_empty() && !t.is_empty(), "{shown}");
         assert!(shown.contains("22"), "{shown}");
         assert!(!shown.contains(".22"), "{shown}");
-        assert!(!date((2026, 12, 17, 13, 45, 22)).is_empty());
-        assert!(!time((2026, 12, 17, 13, 45, 22)).is_empty());
     }
 
     #[test]

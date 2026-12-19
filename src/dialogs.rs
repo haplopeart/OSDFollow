@@ -853,14 +853,21 @@ fn system_message(_code: u32) -> Option<String> {
 /// The error text, from the system where there is one and from this list elsewhere. The list holds
 /// the codes deployment logs actually print, including the WMI ones, whose messages do not sit in a
 /// table `FormatMessageW` can reach.
+/// The number the Error Lookup box means: `0x` means hex, anything else is decimal, which is what the
+/// box's own label promises. The result line always prints the code in hex, so the reading that was
+/// applied is visible in the answer rather than something the person has to guess.
+fn parse_code(raw: &str) -> Option<u32> {
+    let raw = raw.trim();
+    let digits = raw.trim_start_matches("0x").trim_start_matches("0X");
+    if raw.len() > digits.len() {
+        u32::from_str_radix(digits, 16).ok()
+    } else {
+        digits.parse::<u32>().ok()
+    }
+}
+
 fn lookup_error(code: &str) -> Option<String> {
-    let code = code
-        .trim()
-        .trim_start_matches("0x")
-        .trim_start_matches("0X");
-    let value = u32::from_str_radix(code, 16)
-        .ok()
-        .or_else(|| code.parse::<u32>().ok())?;
+    let value = parse_code(code)?;
     if let Some(text) = system_message(value) {
         return Some(format!("0x{value:08X}  {text}"));
     }
@@ -889,7 +896,31 @@ fn lookup_error(code: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::lookup_error;
+    use super::{lookup_error, parse_code};
+
+    #[test]
+    fn a_plain_number_is_decimal_and_only_0x_means_hex() {
+        // The box says "Enter a decimal or 0x hex code", so the prefix decides and nothing else does.
+        assert_eq!(parse_code("70"), Some(70));
+        assert_eq!(parse_code("0x70"), Some(112));
+        assert_eq!(parse_code(" 0X5 "), Some(5));
+        assert_eq!(parse_code("2147942405"), Some(0x8007_0005));
+        assert_eq!(parse_code(""), None);
+        assert_eq!(parse_code("0x"), None);
+        assert_eq!(parse_code("not a code"), None);
+        // A bare hex-looking code is a decimal number that happens not to be the hex value, and the
+        // answer says so in hex, which is the only place a person can see the reading that was used.
+        assert_eq!(parse_code("80070005"), Some(80_070_005));
+    }
+
+    #[test]
+    fn a_decimal_code_reaches_the_same_message_as_the_hex_one() {
+        // Same code, two spellings, one answer: the built-in list is keyed on hex.
+        let decimal = lookup_error("2147942405").unwrap();
+        let hex = lookup_error("0x80070005").unwrap();
+        assert!(decimal.contains("Access is denied"), "{decimal}");
+        assert_eq!(decimal, hex);
+    }
 
     #[test]
     fn a_code_the_system_knows_answers_with_its_own_text() {

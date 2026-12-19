@@ -36,9 +36,8 @@ for a machine where installing is not wanted - it is a `usr` prefix, so `tar -xz
 Silicon: `OSDFollow-<version>-macos-aarch64.dmg`, drag the app to Applications, or the `.zip` of the same
 bundle. No macOS package is signed or notarised, so the first launch is refused and you allow it in
 **System Settings → Privacy & Security → Open Anyway**; that is issue #2's certificate, not a bug in the
-bundle. Nothing
-off Windows has been installed on a real desktop by anyone, which [PORTABILITY.md](PORTABILITY.md) says
-row by row.
+bundle. Nothing off Windows has been installed on a real desktop by anyone, which
+[PORTABILITY.md](PORTABILITY.md) says row by row.
 
 Windows AMD64 is the platform this has been run, compared and measured on. The other seven targets -
 Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and

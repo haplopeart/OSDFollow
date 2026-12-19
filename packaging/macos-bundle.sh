@@ -40,8 +40,14 @@ case "$(lipo -archs "target/release/OSDFollow")" in
   *) echo "unknown architecture" >&2; exit 1 ;;
 esac
 
-app="dist/OSDFollow.app"
-rm -rf "$app"
+# The bundle is built in a temporary directory and only the two archives end up in `dist`. That is not
+# tidiness: `dist` is what the release job uploads and hands to `gh release create`, and a bundle is a
+# directory, so the first tag run uploaded `OSDFollow.app/` as if it were a file and failed with
+# "read assets/OSDFollow.app: is a directory" - after uploading the ten real files, which is why the
+# green-tick-free habit of looking at the result matters here too.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+app="$stage/OSDFollow.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "target/release/OSDFollow" "$app/Contents/MacOS/OSDFollow"
 cp assets/OSDFollow.icns "$app/Contents/Resources/OSDFollow.icns"
@@ -119,13 +125,12 @@ ditto -c -k --keepParent "$app" "$zip_out"
 
 # The disk image: the app plus a symlink to /Applications, which is what makes the mounted window a
 # drag-to-install picture instead of a folder with a file in it.
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/OSDFollow.app"
-ln -s /Applications "$stage/Applications"
+mkdir -p "$stage/dmg"
+ditto "$app" "$stage/dmg/OSDFollow.app"
+ln -s /Applications "$stage/dmg/Applications"
 dmg="dist/OSDFollow-$version-macos-$rel_arch.dmg"
 rm -f "$dmg"
-hdiutil create -quiet -volname "OSDFollow $version" -srcfolder "$stage" -ov -format UDZO "$dmg"
+hdiutil create -quiet -volname "OSDFollow $version" -srcfolder "$stage/dmg" -ov -format UDZO "$dmg"
 # Verifies the checksums the image was written with. Not a signature and not a notarisation ticket -
 # it says the file arrived whole, which is the only claim an unsigned image can honestly make.
 hdiutil verify -quiet "$dmg"

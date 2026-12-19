@@ -282,9 +282,17 @@ mod tests {
     }
 
     /// The one test that needs a network, so it is kept out of CI and run by hand:
-    /// `cargo test -- --ignored`. It exists because the WinHTTP calls are the part no amount of
+    /// `cargo test --bins -- --ignored`. It exists because the WinHTTP calls are the part no amount of
     /// unit testing would catch being wrong, and "it compiles" is not evidence that a request
     /// comes back.
+    ///
+    /// Run by hand on 2026-12-19, twice: against this repository, which had no *published* release and so
+    /// answered 404 - the tolerated "nothing to report" path, since a draft is invisible to
+    /// `releases/latest`. And once with the two URL constants pointed at an unrelated repository whose
+    /// releases are published, which showed the real GitHub body deserialising and then being refused at
+    /// `OUR_RELEASES`: a foreign release naming a higher version produced no notice. That second run is the
+    /// evidence the trust boundary works on live data rather than only on the fixture above; it cannot be
+    /// left as a permanent test, because it would depend on somebody else's releases staying published.
     #[test]
     #[cfg(windows)]
     #[ignore = "asks GitHub; run with `cargo test -- --ignored`"]

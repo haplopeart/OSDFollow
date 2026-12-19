@@ -180,7 +180,9 @@ dpkg-deb --root-owner-group --build "$root" "$deb"
 
 # The same tree as a plain tarball, for a machine where installing is not wanted or not allowed. It is
 # a `usr` prefix: extract with -C /, or with -C ~/.local for one user (whose icon lookup will not see
-# it, which is what the .deb is for).
+# it, which is what the .deb is for). No dependency metadata travels with it, so the `Depends` computed
+# above is also the requirement here: a desktop Ubuntu has those libraries already, a minimal container
+# does not, and the failure shows up when the window is created rather than when the file is run.
 tarball="dist/OSDFollow-$version-linux-$rel_arch.tar.gz"
 tar -czf "$tarball" -C "$root" usr
 

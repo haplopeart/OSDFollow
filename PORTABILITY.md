@@ -4,7 +4,8 @@ This is a list of what has been **run** and what has only been **compiled**, bec
 get mixed together in a "supported platforms" section and the difference matters more here than in
 most programs. The original ran on x86 and x64 Windows and its behaviour was measured there
 (`MECHANICS.md`); everything below that line is this rebuild's own work on platforms where nobody has
-looked at a window yet.
+looked at a real desktop window yet - one has been rendered into a virtual framebuffer, and that story is
+its own section.
 
 ## What each target has had
 
@@ -18,7 +19,7 @@ Windows-only, because several of its rules are about Windows strings and the sys
 |---|---|---|---|---|---|
 | `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | `.zip`, `.msi` | development machine, `windows-latest` |
 | `aarch64-pc-windows-msvc` | yes | yes, cross-built in CI | **never** | `.zip`, `.msi` | the artefact's PE header says `Machine 0xAA64`, so it is an ARM64 image and not an AMD64 one with a label; nobody has executed it or run `msiexec` on it |
-| `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | `.deb`, `.tar.gz` | the `.deb` installs and `--version` runs in a clean `ubuntu:24.04` container; **no window has ever been opened on Linux** |
+| `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | `.deb`, `.tar.gz` | the `.deb` installs and `--version` runs in a clean `ubuntu:24.04`; the window has rendered once, under Xvfb with software GL - see below |
 | `aarch64-unknown-linux-gnu` | yes | yes, on a native arm64 runner | no | `.deb`, `.tar.gz` | packaged, never installed, needs the hardware |
 | `x86_64-apple-darwin` | yes | no | no | none | Intel macOS |
 | `aarch64-apple-darwin` | yes | yes | yes, on `macos-latest` | `.app` in a `.zip`, `.dmg` | CI only; nobody has seen the window on a Mac, and the bundle is unsigned |
@@ -46,6 +47,62 @@ Those tests are the parsing, filtering, formatting and settings logic - pure cod
 CPU executes the same way, at the cost of several minutes of CI per push. The risk in ARM64 is in the
 GUI and native calls, which emulation would not exercise meaningfully either. Real hardware or a short
 cloud VM, when someone has one.
+
+## The first window on Linux, and the crash that was standing in front of it
+
+Packaging the Linux build meant running the package, and running it meant finding out what happens when
+`main` reaches the screen for the first time. It had never reached the screen: **the program could not
+start at all on any unix platform**, in any environment, with or without a display.
+
+The core dump was unambiguous:
+
+```
+#0  __strcmp_avx2 () at ../sysdeps/x86_64/multiarch/strcmp-avx2.S:283
+#1  __GI_setlocale (category=2, locale=0x1) at ./locale/setlocale.c:236
+#2  osdfollow::locale::init ()
+#3  OSDFollow::main ()
+```
+
+`locale::init` switched the C library to the desktop's locale with
+`libc::setlocale(LC_TIME, b"".as_ptr() as *const c_char)`, meaning "take it from the environment", which
+is what `""` means to `setlocale`. The pointer was the problem, not the string: `b""` is a zero-length
+array, it has no storage, and Rust is free to hand out an aligned dangling address for one. glibc
+`strcmp`s whatever it is given. `c""` - a C string literal, one NUL byte in static memory - is the same
+meaning with a pointer that exists.
+
+Why nothing caught it: `cargo test` runs on Linux in CI and passes, because every test in `locale.rs`
+calls `date`, `time` or `month_names`, and those ask `setlocale` for locales they build themselves out of
+a `CString`. The one call `main` makes first was the one call no test made. There is a test for it now,
+`cfg(unix)`, and a segfault is not a failing assertion - it takes the whole test binary down, which is the
+right report for a pointer this bad. The same line runs on macOS, where nobody has started the program
+either; that first launch would very likely have died the same way.
+
+After the fix, in an `ubuntu:24.04` container with Xvfb at 1400×900, software GL (`llvmpipe`, no DRI3, no
+GPU) and `fonts-liberation` installed, the window came up and said the right things:
+[shots/linux-xvfb.png](shots/linux-xvfb.png). The mixed-format test log parsed - markup entries and legacy
+`$$` entries in one file, merged tab, red errors with their `0x` codes, yellow warnings, the selected row
+blue, the status bar reading `208 entries · showing 208 of 208 · interval 500 ms`. A root shell shows
+`Administrator` in the toolbar, as it should.
+
+What that picture does **not** prove, in the order someone on a real desktop will notice:
+
+* It is software rendering on a virtual framebuffer: no compositor, no scaling, no window manager
+  decorations, no drag-and-drop, no portal-backed file picker. `rfd`'s Open dialog was never opened - a
+  container has no desktop portal, and that is the single biggest untested thing on this row.
+* The face is a substitution. Courier New is not in a stock Ubuntu; what is on screen is the fallback, so
+  the column and row rhythm the original was measured against has drifted. This is the prediction the
+  section below used to make about fonts, now a picture instead of a guess. The rules check measures
+  colours and text, not pixel widths, which is why it stayed green throughout.
+* The Date/Time column reads `12/19/26 03:03:06 PM` because that container's locale is `C`. Correct for
+  the environment, and the reason two older tests were rewritten to assert the shape rather than the year
+  width.
+* `WGPU_BACKEND=vulkan` finds nothing here (no `lavapipe` in that image); the run above is the GL path. A
+  real desktop will take the Vulkan path and nothing in this repository has exercised it.
+
+One line, one test, and the row moved from "compiled" to "rendered once, in a container". A screenshot
+from a real Linux desktop - the same test log, both themes, one dialog open - is still worth more than
+anything else on this page.
+
 
 ## What a first run on each platform is likely to show
 

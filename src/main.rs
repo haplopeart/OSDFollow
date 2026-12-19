@@ -180,6 +180,9 @@ pub struct TraceApp {
     server_path: String,
     /// Preferences dialog: which of its three pages is shown.
     prefs_tab: usize,
+    /// `--offline`, kept so an elevated restart stays offline instead of falling back to the saved
+    /// preference and asking on the way past the elevation prompt.
+    offline: bool,
 }
 
 /// Starts the daily release check when it is switched on and due. Nothing leaves the machine
@@ -200,14 +203,17 @@ impl TraceApp {
         elevated: bool,
         ctx: egui::Context,
         shot_path: Option<PathBuf>,
+        offline: bool,
     ) -> Self {
         let find_what = settings.find_text.first().cloned().unwrap_or_default();
         let draft = settings.clone();
         let color_edit = settings.highlight_color.clone();
         // A run that exists to take a picture should not touch the network, and should not stamp
         // the last-check time into the settings file either: two runs of the same command are
-        // supposed to say the same thing about the same log.
-        let update_rx = if shot_path.is_some() {
+        // supposed to say the same thing about the same log. `--offline` is the same rule for a run
+        // that is not about pictures - a comparison against the original where the traffic itself is
+        // what someone is looking at.
+        let update_rx = if offline || shot_path.is_some() {
             None
         } else {
             start_update_check(&settings)
@@ -243,6 +249,7 @@ impl TraceApp {
             merge_selected: true,
             server_path: String::new(),
             prefs_tab: 0,
+            offline,
         }
     }
 
@@ -467,9 +474,12 @@ impl TraceApp {
     }
 
     /// The open files as arguments for a new copy: one `--tab` group per tab, so an
-    /// elevated restart lands on the same logs. `--screenshot` is never repeated.
+    /// elevated restart lands on the same logs. `--screenshot` is never repeated; `--offline` is.
     fn resume_args(&self) -> Vec<String> {
         let mut args = Vec::new();
+        if self.offline {
+            args.push("--offline".to_owned());
+        }
         for doc in &self.docs {
             if doc.sources.is_empty() {
                 continue;
@@ -929,6 +939,7 @@ fn main() -> eframe::Result {
     let mut test_kind = testlog::Kind::Mixed;
     let mut test_lines = 60usize;
     let mut test_utf16 = false;
+    let mut offline = false;
     let mut args = std::env::args().skip(1);
     // `--mechanics-check <out.json>` measures the running rules against app/mechanics.json and
     // exits; `--pixels theme=file.png` adds colour measurements taken from a screenshot.
@@ -944,6 +955,12 @@ fn main() -> eframe::Result {
                 "wants a file to write, e.g. --screenshot out.png",
                 args.next().map(PathBuf::from),
             ));
+        } else if arg == "--offline" {
+            // See `update.rs`: the release check is off unless someone turns it on, and this is for the
+            // run that must not ask even on a machine where it is on - comparing this against the
+            // original on a workstation where the traffic is the thing being measured. A flag rather
+            // than the preference, because the preference is written to disk and changes the machine.
+            offline = true;
         } else if arg == "--mechanics-check" {
             check_out = Some(wanted(
                 "--mechanics-check",
@@ -1040,6 +1057,7 @@ fn main() -> eframe::Result {
         opens: tabs,
         dialog,
         theme,
+        offline,
     };
     eframe::run_native(
         "osdfollow",
@@ -1053,7 +1071,13 @@ fn main() -> eframe::Result {
             if let Some(theme) = args.theme {
                 settings.theme = theme;
             }
-            let mut app = TraceApp::new(settings, elevated, cc.egui_ctx.clone(), args.shot_path);
+            let mut app = TraceApp::new(
+                settings,
+                elevated,
+                cc.egui_ctx.clone(),
+                args.shot_path,
+                args.offline,
+            );
             let mut opened = false;
             for tab in args.opens {
                 if !tab.is_empty() {
@@ -1105,6 +1129,7 @@ struct MoveArgs {
     opens: Vec<Vec<PathBuf>>,
     dialog: Option<String>,
     theme: Option<settings::Theme>,
+    offline: bool,
 }
 
 /// A short sample log written into the settings directory on first run.

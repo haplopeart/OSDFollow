@@ -413,7 +413,17 @@ pub fn files(r: &mut Report) {
         "b.log",
         "<![LOG[second log]LOG]!><time=\"1:1:1.1\" date=\"01-01-2026\" type=\"1\" thread=\"2\">\n",
     );
-    let mut app = TraceApp::new(Settings::default(), false, egui::Context::default(), None);
+    // Not offline: `resume_args` is one of the measured rules ("what the elevated copy reopens"), and it
+    // now carries `--offline` when the app was started that way, which would measure the harness rather
+    // than the program. A default `Settings` has the release check switched off anyway, so nothing here
+    // asks the network either way.
+    let mut app = TraceApp::new(
+        Settings::default(),
+        false,
+        egui::Context::default(),
+        None,
+        false,
+    );
     app.open(vec![app_dir.clone()], false, false);
     let count = app.doc().entries.len();
     let selected_last = app.doc().selected == Some(count.saturating_sub(1));

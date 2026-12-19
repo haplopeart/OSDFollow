@@ -35,7 +35,10 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   the release page. No install identifier, no host or user name, no paths, no log content, no download.
   Windows only, through the system's own HTTP stack, so no TLS library joins the dependency tree and the
   machine's proxy and certificate policy is respected. Self-update is not implemented - see the README
-  and issues #2 and #5 for why not yet.
+  and issues #2 and #5 for why not yet. The check is a flag away for a single run too: **`--offline`**
+   skips it whatever the preference says, which is for the comparison against the original where the
+   outbound traffic is itself what someone is measuring - the preference cannot do that, because it is
+   written to disk and changes the machine rather than the run. An elevated restart carries it.
 * Property tests over the two surfaces that open files somebody else wrote: any bytes decoded at any poll
   boundary say what one read of the same file says, any sequence of log-shaped fragments reads the same
   line at a time as it does as a whole file, and any bytes - or valid JSON whose values are all the wrong
@@ -108,6 +111,16 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 
 ### Fixed
 
+* **The program did not start on Linux.** The same line would have stopped the first macOS launch too,
+  where nobody has run it. `locale::init` asked the C library to take the
+  desktop's locale with `libc::setlocale(LC_TIME, b"".as_ptr())`, and `b""` is a zero-length array: no
+  storage, so Rust may hand out an aligned dangling address for it, and glibc `strcmp`s whatever pointer
+  arrives. Every start died in `setlocale` before a window existed - `locale=0x1` in the core dump, in the
+  backtrace under `main`. `c""`, a literal NUL byte in static memory, says the same thing with a pointer
+  that exists. No test had caught it because every test in that module calls `date`, `time` or
+  `month_names`, which build their own locale strings; the one call `main` makes first was the one call
+  nothing made. There is a `cfg(unix)` test for `init` now, and the first Linux run afterwards rendered
+  correctly (`PORTABILITY.md`, `shots/linux-xvfb.png`).
 * The release build published a debugging file as an installable asset. `light.exe -pdbout=<path>` is not
   the syntax: light reports an unrecognised option as warning LGHT1098 and exits **0**, so the job was
   green while the WiX debugging database landed beside the `.msi` in `dist`, was uploaded, and was listed in

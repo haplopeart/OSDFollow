@@ -223,7 +223,12 @@ mod os {
     /// answer in English for everyone. `""` means: take it from the environment, as the
     /// desktop set it up.
     pub fn init() {
-        unsafe { libc::setlocale(libc::LC_TIME, b"".as_ptr() as *const libc::c_char) };
+        // `c""`, not `b"".as_ptr()`: a zero-length byte array has no storage, so Rust is free to give
+        // its address as an aligned dangling pointer, and glibc `strcmp`s whatever it is handed. The
+        // first run on Linux segfaulted in `setlocale` before a window existed - `locale=0x1` in the
+        // core dump - and no test had ever called `init`, only `date` and `month_names`, which ask for
+        // a locale they build themselves.
+        unsafe { libc::setlocale(libc::LC_TIME, c"".as_ptr()) };
         // Build the month table here, while the process is still single-threaded: reading it
         // switches `LC_TIME` (see `month_names`), which the whole process shares.
         super::month_names();
@@ -391,6 +396,21 @@ mod tests {
         assert!(!d.is_empty() && !t.is_empty(), "{shown}");
         assert!(shown.contains("22"), "{shown}");
         assert!(!shown.contains(".22"), "{shown}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn switching_to_the_desktop_locale_survives_being_called() {
+        // The thing `main` does first, on every unix platform, and until now the one call in this
+        // module no test made: `init` passed a zero-length byte literal's address to `setlocale`,
+        // which is a dangling pointer, and the first attempt to start this program on Linux died in
+        // glibc's `strcmp` before a window existed. A segfault is not an assertion failure - it takes
+        // the whole test binary with it - which is exactly what makes it worth having here: on a
+        // pointer this bad, red CI is the only report anyone gets.
+        init();
+        let when = (2026, 12, 17, 13, 45, 22);
+        assert!(!date(when).is_empty());
+        assert!(!time(when).is_empty());
     }
 
     #[test]

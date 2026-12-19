@@ -42,9 +42,10 @@ row by row.
 
 Windows AMD64 is the platform this has been run, compared and measured on. The other seven targets -
 Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
-some of them run their tests in CI, but nobody has opened a window on any of them.
-[PORTABILITY.md](PORTABILITY.md) is the honest table of which claim rests on what, and what a first run
-on each is likely to show.
+some of them run their tests in CI. One Linux window has been rendered, in a container with a virtual
+screen and software GL ([shots/linux-xvfb.png](shots/linux-xvfb.png)); nobody has seen one on a real
+desktop. [PORTABILITY.md](PORTABILITY.md) is the honest table of which claim rests on what, and what a
+first run on each is likely to show.
 
 ## Where the behaviour comes from
 
@@ -60,7 +61,9 @@ cargo run --release -- --mechanics-check sheet.json
 `--mechanics-check` measures the running rules against `mechanics.json` and writes the values that
 only a person looking at a window can settle; [shots/click-through.md](shots/click-through.md) is such a sheet.
 Other flags: `--version` (or `-V`, which prints the version, the edition, the commit and the target it
-was built for), `--theme dark|light|system`, `--screenshot out.png`, `--dialog <name>`, `--pixels`.
+was built for), `--theme dark|light|system`, `--offline` (no release check for this run, whatever the
+preference says - for a comparison where the network traffic itself is what is being looked at),
+`--screenshot out.png`, `--dialog <name>`, `--pixels`.
 
 The core job is opening a log someone handed over, so the reader is tested two ways. Property tests run in
 `cargo test`: any bytes decoded at any poll boundary say what one read of the same file says, any sequence

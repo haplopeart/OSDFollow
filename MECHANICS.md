@@ -387,6 +387,17 @@ being guessed.
 The box also carries two links: this project's repository, and the person's own sponsorship pages.
 Neither buys a feature, a priority or a telemetry hook; the README says the same thing in the same words.
 
+### Asking about newer versions (added 2026-12-19)
+
+The original is a file in a toolset and never asks anyone anything. This rebuild can ask GitHub once a
+day whether a newer release exists - off until the person turns it on in Preferences, Windows only, and
+through the system's own HTTP stack so proxy and certificate policy stays the machine's decision. The
+notice names the version and opens the release page; nothing is downloaded and nothing replaces a
+running file. Self-update is not implemented, and the reasons are written in the README and issue #2:
+there is nothing to verify a download with until release assets are signed, and an update that raises a
+consent dialog by itself, from a program people run elevated on a deployment machine, is
+indistinguishable from malware behaviour.
+
 ### Error Lookup number base (decided 2026-12-19)
 
 The box invites `Enter a decimal or 0x hex code`, which is the original's own string at

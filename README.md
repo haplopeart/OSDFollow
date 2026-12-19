@@ -100,6 +100,27 @@ ships no Microsoft code and no Microsoft binary.
 
 <https://github.com/haplopeart/OSDFollow> — source, issues, and releases.
 
+## Asking about new versions
+
+Off until you turn it on: **Preferences → New versions**. Nothing is fetched and nothing is
+installed by itself.
+
+When it is on, once a day the program makes one HTTPS `GET` of
+`api.github.com/repos/haplopeart/OSDFollow/releases/latest` with a user-agent of its own version, and
+if the newest release is ahead of the build you are running it says so in the status bar and in the
+About dialog. Clicking opens the release page. That is all: no install identifier, no machine name, no
+user name, no log content, no paths, and no download. Requests use the operating system's own HTTP
+stack, so the machine's proxy and certificate configuration is respected rather than overridden.
+
+The check runs on Windows only, because that is where the system HTTP stack is; on Linux and macOS the
+program never asks and never says anything about versions. Adding a TLS library to a log viewer so it
+can phone home on those platforms is not a trade most people running it would want to make for them.
+
+Self-update is deliberately not implemented. An update that fires a consent dialog by itself, on a tool
+whose users run it as administrator on a deployment machine, looks exactly like malware; and there is
+nothing to verify a download with until release assets are signed and checksummed (issue #2), or to
+decide who owns the installed files until the installer exists (issue #5).
+
 ## Support this project
 
 OSDFollow is free and open source, and it stays that way. If it saves you time on a call, that helps

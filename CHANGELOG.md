@@ -30,6 +30,12 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
 * Boundary tests over the reader: every prefix of a real log parses, the same log reads alike in
   1-byte to 65 537-byte blocks, a random stream of fragments never panics and never escapes the line
   cap, and a corrupt `settings.json` falls back to defaults instead of stopping the window.
+* An optional release notice, off until turned on in **Preferences → New versions**: one HTTPS request
+  a day for the name of the newest release, a line in the status bar and the About dialog, and a link to
+  the release page. No install identifier, no host or user name, no paths, no log content, no download.
+  Windows only, through the system's own HTTP stack, so no TLS library joins the dependency tree and the
+  machine's proxy and certificate policy is respected. Self-update is not implemented - see the README
+  and issues #2 and #5 for why not yet.
 * `SECURITY.md`, `CONTRIBUTING.md`, `.gitattributes`, a bug report template and `.github/FUNDING.yml`.
 
 ### Changed

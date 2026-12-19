@@ -2,9 +2,16 @@
 
 ## What this program is
 
-OSDFollow reads log files and draws them. It has no server, no accounts, no telemetry, and it makes
-no network requests of its own: the only outbound traffic is when a person clicks a link in the About
-dialog, or when the update check is enabled and allowed to fetch one release listing.
+OSDFollow reads log files and draws them. It has no server, no accounts, no telemetry. By default it
+makes no network requests at all.
+
+One request exists, and only if a person turns it on in **Preferences → New versions**: once a day, one
+HTTPS `GET` of this repository's `releases/latest` on GitHub, with a user-agent carrying the program's
+own version, to say "a newer version exists". Nothing else leaves the machine - no install identifier,
+no host name, no user name, no paths, no log content - and nothing is ever downloaded or run. It is
+implemented on Windows through the operating system's own HTTP stack, so proxy and certificate policy
+is the system's, and it does not exist at all elsewhere. The rest of the time the only outbound traffic
+is a link someone clicks in the About dialog.
 
 ## Reporting a vulnerability
 

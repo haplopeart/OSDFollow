@@ -118,6 +118,11 @@ pub struct Settings {
     pub find_text: Vec<String>,
     pub last_directory: String,
     pub ignore_existing_lines: bool,
+    /// Whether to ask GitHub about once a day for a newer release. Off by default: this is a tool
+    /// people run on machines whose networking has already been decided.
+    pub check_for_updates: bool,
+    /// When the release check last ran, in seconds since the epoch; 0 means never.
+    pub update_last_check: u64,
     pub mru: Vec<String>,
     pub show_info_pane: bool,
     pub show_details: bool,
@@ -149,6 +154,10 @@ impl Default for Settings {
             find_text: Vec::new(),
             last_directory: String::new(),
             ignore_existing_lines: false,
+            // Off by default: a log viewer for deployment estates runs on machines whose networking
+            // has already been decided by someone who is not here.
+            check_for_updates: false,
+            update_last_check: 0,
             mru: Vec::new(),
             show_info_pane: true,
             show_details: true,

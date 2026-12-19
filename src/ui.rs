@@ -49,6 +49,12 @@ impl eframe::App for TraceApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let mut cmd = shortcut(&ctx);
+        // A release check, if one is running, answers between frames rather than holding the window
+        // open at start-up.
+        self.poll_update_check();
+        if self.update_rx.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_secs(2));
+        }
         // The chosen palette, live: Preferences previews its own draft so the person sees the
         // theme while they pick it, and Cancel puts it back on the next frame.
         crate::apply_theme(
@@ -346,6 +352,13 @@ impl eframe::App for TraceApp {
                         "standard user"
                     });
                     ui.label(format!("interval {} ms", self.settings.update_interval_ms));
+                    // Nothing is downloaded from this: it says a release exists and opens the
+                    // release page when asked.
+                    if let Some(a) = &self.update_notice
+                        && ui.link(format!("{} available", a.version)).clicked()
+                    {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(&a.url));
+                    }
                 });
             });
         });

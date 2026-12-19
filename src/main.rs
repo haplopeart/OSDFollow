@@ -14,9 +14,11 @@ mod parser;
 mod settings;
 mod testlog;
 mod ui;
+mod update;
 
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -146,6 +148,11 @@ pub struct TraceApp {
     /// The renderer hands the captured frame back from its own thread.
     shot_slot: Arc<Mutex<Option<egui::ColorImage>>>,
     shot_frames: u32,
+    /// A newer release, when the daily check found one. Nothing is downloaded: this says there is
+    /// one and opens the release page when the person asks.
+    update_notice: Option<update::Available>,
+    /// The check's worker thread answers through this, taken out of the app while it waits.
+    update_rx: Option<mpsc::Receiver<Option<update::Available>>>,
     err_lookup_code: String,
     err_lookup_result: Option<String>,
     /// Highlight dialog working fields.
@@ -162,6 +169,18 @@ pub struct TraceApp {
     prefs_tab: usize,
 }
 
+/// Starts the daily release check when it is switched on and due. Nothing leaves the machine
+/// unless the person turned it on in Preferences; see `update.rs` for exactly what is asked.
+fn start_update_check(settings: &Settings) -> Option<mpsc::Receiver<Option<update::Available>>> {
+    if !settings.check_for_updates || !update::due(settings.update_last_check, update::epoch_now())
+    {
+        return None;
+    }
+    let (tx, rx) = mpsc::channel();
+    update::spawn(tx);
+    Some(rx)
+}
+
 impl TraceApp {
     fn new(
         settings: Settings,
@@ -172,6 +191,7 @@ impl TraceApp {
         let find_what = settings.find_text.first().cloned().unwrap_or_default();
         let draft = settings.clone();
         let color_edit = settings.highlight_color.clone();
+        let update_rx = start_update_check(&settings);
         Self {
             docs: vec![Doc::default()],
             active: 0,
@@ -186,6 +206,8 @@ impl TraceApp {
             shot_slot: Arc::new(Mutex::new(None)),
             shot_path,
             shot_frames: 0,
+            update_notice: None,
+            update_rx,
             dialog: Dialog::None,
             find_what,
             find_match_case: false,
@@ -201,6 +223,26 @@ impl TraceApp {
             merge_selected: true,
             server_path: String::new(),
             prefs_tab: 0,
+        }
+    }
+
+    /// Takes the release check's answer when it arrives, and keeps asking for a frame while it has
+    /// not. A machine with no route to GitHub has to open the log list at the same speed as one
+    /// with a fast link, so the window never waits on the network.
+    fn poll_update_check(&mut self) {
+        let Some(rx) = self.update_rx.take() else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(found) => {
+                self.settings.update_last_check = update::epoch_now();
+                self.settings.save();
+                self.update_notice = found;
+            }
+            // Still out there: take it back and ask again in a moment.
+            Err(mpsc::TryRecvError::Empty) => self.update_rx = Some(rx),
+            // The worker died without an answer, which is the same as having none.
+            Err(mpsc::TryRecvError::Disconnected) => {}
         }
     }
 

@@ -173,8 +173,16 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                         "The update interval cannot be less than 500 milliseconds.".to_owned(),
                     );
                 }
+                let switched_on = next.check_for_updates && !app.settings.check_for_updates;
+                if switched_on {
+                    // Asking now, rather than whenever the person next happens to restart.
+                    next.update_last_check = 0;
+                }
                 app.settings = next;
                 app.settings.save();
+                if switched_on {
+                    app.update_rx = crate::start_update_check(&app.settings);
+                }
                 app.refresh_all_highlights();
                 app.dialog = Dialog::None;
             } else if cancel {
@@ -360,6 +368,14 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     ))
                     .weak(),
                 );
+                if let Some(a) = &app.update_notice {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Version {} is available.", a.version));
+                        if ui.link("Release page").clicked() {
+                            ctx.open_url(egui::OpenUrl::new_tab(&a.url));
+                        }
+                    });
+                }
                 ui.label(
                     "A free, open-source viewer for <![LOG[ … ]LOG]!> and legacy $$ trace \
                      logs, rebuilt from the behaviour of the original trace log tool.",
@@ -634,6 +650,20 @@ fn preferences_general(ui: &mut Ui, draft: &mut Settings, color_edit: &mut Strin
             );
             ui.label("milliseconds");
         });
+    });
+    ui.group(|ui| {
+        ui.label("New versions");
+        ui.checkbox(
+            &mut draft.check_for_updates,
+            "Ask about once a day whether a newer version exists",
+        );
+        ui.label(
+            RichText::new(
+                "One request for the name of the newest release. No install identifier, no log \
+                 content, no paths and no name. Off until you turn it on.",
+            )
+            .weak(),
+        );
     });
     ui.group(|ui| {
         ui.label("Highlight");

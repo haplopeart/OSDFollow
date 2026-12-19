@@ -357,6 +357,10 @@ OSDFollow) when the new one has no file yet, so an upgrade keeps saved settings.
   FILETIMEs; it builds its filter value from a date-and-time picker.
 * The two highlight thread-id slots (`settings+0x400`, `+0x404`) are reached **without a dialog**:
   the Highlight box's word doubles as a thread number when it reads as one. See section 5.
+* Error Lookup asks Windows for the text with `FormatMessageW`, which is what the original did, so a
+  code with a message resource on the machine answers even when nothing here knows it. Off Windows
+  there is no system table to ask, so a short built-in list covers the Win32, WMI and WinHTTP codes
+  deployment logs print, and a code neither holds reports `Error not found` as the original did.
 * The list is drawn by egui, so `NM_CUSTOMDRAW`, `LVM_*` and the `.lcf` list state have no
   counterpart; only their visible effects are rebuilt.
 

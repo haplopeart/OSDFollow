@@ -35,6 +35,39 @@ cargo run --release -- --mechanics-check sheet.json
 only a person looking at a window can settle; [shots/click-through.md](shots/click-through.md) is such a sheet.
 Other flags: `--theme dark|light|system`, `--screenshot out.png`, `--dialog <name>`, `--pixels`.
 
+## Making a log to test on
+
+`--make-test-log` writes a synthetic log and exits, so a comparison run, a scale test or a fuzz seed
+does not depend on someone sending a real ConfigMgr log full of hostnames and site codes.
+
+```
+cargo run --release -- --make-test-log markup.log --format markup --lines 2000
+```
+
+`--format markup|legacy|plain|mixed` picks the family of lines, `--lines` how many generated entries
+on top of the fixed edge cases, and `--utf16` writes UTF-16LE with a byte order mark, which is the
+other shape the reader has to sniff. The edge cases are the documented ones: a line capped at 8192
+characters, an entry spanning two lines, an entry with no attributes, `fail` without `failover`, a
+legacy line with too few groups, and a line holding only the closing marker.
+`src/testlog.rs` feeds its own output back through the parser in a test, so the generator cannot
+drift away from what this program actually reads.
+
+## Known limits
+
+Nothing in the original is measured against file size, so this is this rebuild's own budget, stated
+so a surprise is a bug report and not a mystery:
+
+| Limit | Value | What happens past it |
+|---|---|---|
+| File size followed | **200 MB** | it still opens and follows, but slowly: every row is held in memory and the list is rebuilt on repaint |
+| Rows in one tab | **1,000,000** | same as above; memory grows with the row count and nothing is paged to disk |
+| One line | 8192 characters | cut to 8192 with the last three characters as dots, which is what the original does |
+| Tabs | as many as you can afford | each tab holds its own rows |
+
+If a log you actually work with, at the size you actually work with, is slow or runs out of memory,
+**open an issue** and say the file size, the row count and what the machine has. That is the only way
+this table becomes honest instead of guessed.
+
 ## This rebuild's own additions
 
 Not evidence about CMTrace, listed so the two are not confused (section 11 of MECHANICS.md):

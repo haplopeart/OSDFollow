@@ -195,8 +195,9 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                     None => {
                         ui.label(
                             "Enter a decimal or 0x hex code. Deployment logs print Win32, WMI \
-                             and WinHTTP codes; anything the table does not hold reports \u{22}\
-                             Error not found\u{22}.",
+                             and WinHTTP codes. Windows is asked for its own message, as the \
+                             original did; where it is silent a short built-in list answers, and \
+                             anything neither holds reports \u{22}Error not found\u{22}.",
                         );
                     }
                 }
@@ -774,11 +775,63 @@ fn pick_save(last: &str, extension: &str) -> Option<PathBuf> {
     dialog.save_file()
 }
 
-/// The codes deployment logs actually print, with the message Windows would give.
-/// The original asked Windows itself; a table keeps the same answer on every system.
+/// What the system itself says about a code, which is what the original asked. Every message
+/// resource on the machine can answer, not just the handful of codes in the list below.
+#[cfg(windows)]
+fn system_message(code: u32) -> Option<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::System::Diagnostics::Debug::{
+        FormatMessageW, FORMAT_MESSAGE_ALLOCATE_BUFFER, FORMAT_MESSAGE_FROM_SYSTEM,
+        FORMAT_MESSAGE_IGNORE_INSERTS,
+    };
+
+    // ASK_ALLOCATE hands back its own buffer, so no size guess is needed; IGNORE_INSERTS stops a
+    // message holding `%1` from being printed with nothing substituted for it. The address of the
+    // pointer is what the call writes, which is why this is not simply a PWSTR.
+    let mut holder: *mut u16 = core::ptr::null_mut();
+    let written = unsafe {
+        FormatMessageW(
+            FORMAT_MESSAGE_ALLOCATE_BUFFER
+                | FORMAT_MESSAGE_FROM_SYSTEM
+                | FORMAT_MESSAGE_IGNORE_INSERTS,
+            None,
+            code,
+            0,
+            PWSTR(&mut holder as *mut *mut u16 as *mut u16),
+            0,
+            None,
+        )
+    };
+    if written == 0 || holder.is_null() {
+        return None;
+    }
+    let text = unsafe { PWSTR(holder).to_string() };
+    unsafe { LocalFree(Some(HLOCAL(holder as *mut core::ffi::c_void))) };
+    // Windows ends most messages with `.\r\n`; a row of the dialog shows one line.
+    let text = text
+        .ok()?
+        .trim_end_matches(['\r', '\n', ' '])
+        .trim_end_matches('.')
+        .to_owned();
+    (!text.is_empty()).then_some(text)
+}
+
+/// Off Windows there is no message table to ask, so the list in `lookup_error` is all there is.
+#[cfg(not(windows))]
+fn system_message(_code: u32) -> Option<String> {
+    None
+}
+
+/// The error text, from the system where there is one and from this list elsewhere. The list holds
+/// the codes deployment logs actually print, including the WMI ones, whose messages do not sit in a
+/// table `FormatMessageW` can reach.
 fn lookup_error(code: &str) -> Option<String> {
     let code = code.trim().trim_start_matches("0x").trim_start_matches("0X");
     let value = u32::from_str_radix(code, 16).ok().or_else(|| code.parse::<u32>().ok())?;
+    if let Some(text) = system_message(value) {
+        return Some(format!("0x{value:08X}  {text}"));
+    }
     let table = [
         (0x8007_0002u32, "The system cannot find the file specified."),
         (0x8007_0005, "Access is denied."),
@@ -797,4 +850,29 @@ fn lookup_error(code: &str) -> Option<String> {
         .find(|(c, _)| *c == value)
         .map(|(c, text)| format!("0x{c:08X}  {text}"))
         .or_else(|| Some("Error not found".to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lookup_error;
+
+    #[test]
+    fn a_code_the_system_knows_answers_with_its_own_text() {
+        if !cfg!(windows) {
+            return;
+        }
+        // A message resource every Windows carries, so the answer does not depend on anything
+        // this build knows about.
+        let text = lookup_error("0x5").unwrap();
+        assert!(text.starts_with("0x00000005  "), "{text}");
+        assert!(text.to_lowercase().contains("access is denied"), "{text}");
+        // Nothing holds this one, so the original's own phrase comes back.
+        assert_eq!(lookup_error("0x0A11A11A").as_deref(), Some("Error not found"));
+    }
+
+    #[test]
+    fn a_wmi_code_still_answers() {
+        // WMI messages do not sit where FormatMessageW looks, so the built-in list carries them.
+        assert!(lookup_error("0x8004100E").unwrap().ends_with("Not found"));
+    }
 }

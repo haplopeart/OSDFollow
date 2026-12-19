@@ -8,6 +8,7 @@ mod elevate;
 mod locale;
 mod parser;
 mod settings;
+mod testlog;
 mod ui;
 
 use std::io::{Read, Seek, SeekFrom};
@@ -781,6 +782,13 @@ fn main() -> eframe::Result {
     let mut dialog: Option<String> = None;
     // `--theme dark|light|system` picks the palette for this run only.
     let mut theme: Option<settings::Theme> = None;
+    // `--make-test-log out.log` writes a synthetic log and exits. `--format` picks the family of
+    // lines, `--lines` how many generated entries on top of the fixed edge cases, `--utf16` asks
+    // for the UTF-16LE byte order mark the reader also has to handle.
+    let mut test_log: Option<PathBuf> = None;
+    let mut test_kind = testlog::Kind::Mixed;
+    let mut test_lines = 60usize;
+    let mut test_utf16 = false;
     let mut args = std::env::args().skip(1);
     // `--mechanics-check <out.json>` measures the running rules against app/mechanics.json and
     // exits; `--pixels theme=file.png` adds colour measurements taken from a screenshot.
@@ -808,6 +816,20 @@ fn main() -> eframe::Result {
                 Some("system") => Some(settings::Theme::System),
                 _ => None,
             };
+        } else if arg == "--make-test-log" {
+            test_log = args.next().map(PathBuf::from);
+        } else if arg == "--format" {
+            match args.next().and_then(|v| testlog::Kind::parse(&v)) {
+                Some(kind) => test_kind = kind,
+                None => {
+                    eprintln!("--format wants markup, legacy, plain or mixed");
+                    std::process::exit(2);
+                }
+            }
+        } else if arg == "--lines" {
+            test_lines = args.next().and_then(|v| v.parse().ok()).unwrap_or(60);
+        } else if arg == "--utf16" {
+            test_utf16 = true;
         } else if arg == "--tab" {
             tabs.push(Vec::new());
         } else if !arg.starts_with('-') {
@@ -821,6 +843,11 @@ fn main() -> eframe::Result {
     // Measuring the rules needs no window at all, so it runs and exits before one is made.
     if let Some(out) = check_out {
         std::process::exit(check::run(&out, &shots));
+    }
+
+    // Neither does writing a synthetic log.
+    if let Some(path) = test_log {
+        std::process::exit(testlog::write(&path, test_kind, test_lines, test_utf16));
     }
 
     // The Date/Time column asks the system for its formats; on unix that means adopting the

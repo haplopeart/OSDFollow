@@ -221,6 +221,10 @@ jobs:
         with:
           path: assets
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" assets/*
+      # `-R` because this job has no checkout: `gh` falls back to asking git which repository it is in,
+      # and there is no repository here - only downloaded artefacts. Without it the first tag run failed
+      # with "failed to run git: fatal: not a git repository", which no dispatch run can show, because a
+      # dispatch never reaches this job.
+      - run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" assets/*
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -298,7 +298,18 @@ pub fn show(app: &mut TraceApp, ctx: &egui::Context, cmd: &mut Cmd) {
                 let path = app.server_path.trim().to_owned();
                 app.dialog = Dialog::None;
                 if !path.is_empty() {
-                    app.open(vec![PathBuf::from(path)], false, false);
+                    // A `\\server\share` path is SMB, and only Windows opens that by itself. Off
+                    // Windows the operating system's own answer is "no such file or directory",
+                    // which sends a person checking their spelling instead of mounting the share,
+                    // so say which of the two it is.
+                    if !cfg!(windows) && path.starts_with("\\\\") {
+                        app.error = Some(format!(
+                            "{path} is a Windows share path, which only Windows opens by itself. \
+                             Mount the share and open the file from where it is mounted."
+                        ));
+                    } else {
+                        app.open(vec![PathBuf::from(path)], false, false);
+                    }
                 }
             } else if cancel {
                 app.dialog = Dialog::None;

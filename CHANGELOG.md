@@ -37,9 +37,21 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   machine's proxy and certificate policy is respected. Self-update is not implemented - see the README
   and issues #2 and #5 for why not yet.
 * `SECURITY.md`, `CONTRIBUTING.md`, `.gitattributes`, a bug report template and `.github/FUNDING.yml`.
+* `PORTABILITY.md`: which of the eight targets has been **run**, which has only been compiled, where
+  the evidence came from, and what a first run on each is likely to show - elevation prompts that have
+  never fired, a theme read that only GNOME answers, Courier New substitution, Wayland and high-DPI.
+  It ends with the three commands to run and the three things to report, so a report from a platform
+  nobody has tested can be acted on.
+* CI `portability` job: `cargo check --all-targets --target` for the seven triples no hosted runner
+  executes - Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Intel - each on a runner
+  near enough to the target that the same `cfg` branches are compiled, plus a release build attempt for
+  Windows ARM64 whose artefact is uploaded if the runner can link one.
 
 ### Changed
 
+* The README no longer says the code "type-checks for" three targets, which is the sort of sentence
+  that becomes a "supported platforms" list somewhere else six months later. It points at
+  `PORTABILITY.md` and says plainly that nobody has opened a window off Windows.
 * Error Lookup now reads a plain number as decimal and only treats `0x` as hex, which is what its own
   label has always said. Before, `70` looked up `0x70`. The original's parse was never measured and its
   binary is no longer available to measure, so `MECHANICS.md` section 11 records this as the rebuild's
@@ -77,6 +89,9 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   of quietly meaning 60. A run that takes a screenshot no longer asks GitHub or stamps the settings file.
 * Building for Linux and macOS is warning-free: the release-check helpers that only the Windows path calls
   are no longer reported as dead code on a platform that has no network path to call them.
+* Typing a `\\server\share\file.log` into Open on Server somewhere that cannot open SMB by itself now
+  says that the share has to be mounted first. Before, it passed the path to the operating system and
+  reported "no such file or directory", which sends a person to check their spelling.
 
 ### Documented
 

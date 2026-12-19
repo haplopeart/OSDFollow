@@ -19,9 +19,11 @@ cargo run --release
 
 Passing a log on the command line opens it: `OSDFollow --tab <file>`, repeatable for several tabs.
 
-Windows is the platform this has been run and compared on. The code type-checks for
-`x86_64-unknown-linux-gnu`, `x86_64-unknown-freebsd` and `aarch64-apple-darwin`, but the
-non-Windows paths (sudo in a terminal emulator, the macOS password dialog) have never been run.
+Windows AMD64 is the platform this has been run, compared and measured on. The other seven targets -
+Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
+some of them run their tests in CI, but nobody has opened a window on any of them.
+[PORTABILITY.md](PORTABILITY.md) is the honest table of which claim rests on what, and what a first run
+on each is likely to show.
 
 ## Where the behaviour comes from
 

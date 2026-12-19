@@ -30,6 +30,54 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets -- -D warnings
 
+  # Type-level checks for the triples this project names and has no free runner to run on. `cargo
+  # check` needs no linker, so a runner only has to be near enough to the target's operating system
+  # that the same `cfg` branches are compiled: elevation, the error lookup and the locale are
+  # cfg-gated, and the whole point is to compile them for the platform they are written for.
+  # Nothing here is evidence that the result runs on that platform. PORTABILITY.md says what has been
+  # run and what has only been compiled, and this job exists so the compiled half stops drifting.
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: aarch64-pc-windows-msvc
+            build: aarch64-pc-windows-msvc
+          - os: ubuntu-latest
+            targets: aarch64-unknown-linux-gnu x86_64-unknown-freebsd aarch64-unknown-freebsd
+            # No release build here: these are type-level claims only, and a binary nobody with the
+            # hardware has run is not worth an artefact slot.
+            build: ''
+          - os: macos-latest
+            targets: x86_64-apple-darwin
+            build: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup target add ${{ matrix.targets }}
+      - shell: bash
+        run: |
+          for target in ${{ matrix.targets }}; do
+            echo "checking $target"
+            cargo check --all-targets --target "$target"
+          done
+      # Windows ARM64 is the second target of the first release, so someone should hold a binary for
+      # it. Whether a hosted runner has the ARM64 MSVC tools is exactly the thing nobody has
+      # established, so this records the answer instead of gating on it: a failure here is a fact for
+      # PORTABILITY.md, not a broken build. Drop `continue-on-error` once it has been green once.
+      - name: Build a Windows ARM64 binary, if this runner can link one
+        if: matrix.build != ''
+        continue-on-error: true
+        run: cargo build --release --target ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.build != ''
+        with:
+          name: osdfollow-windows-arm64
+          path: target/${{ matrix.build }}/release/OSDFollow.exe
+          if-no-files-found: ignore
+
   # The tests are the behaviour claims. They run everywhere the code claims to build, so a claim about
   # Linux or macOS is checked by a machine rather than by the source text compiling. Note what this
   # has already caught once: two tests asserted a four-digit year, which is locale data rather than a

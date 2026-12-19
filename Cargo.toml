@@ -25,6 +25,10 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Diagnostics_Debug",
     "Win32_Globalization",
     "Win32_Security",
+    # Nothing reads the registry - settings live in a JSON file. This feature stays because the
+    # `windows` crate gates `ShellExecuteExW`, the call that shows the elevation prompt, behind it
+    # (windows-0.62.2, `Win32/UI/Shell/mod.rs`), so dropping it does not compile. That is the only
+    # reason it is here rather than an obvious removal.
     "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Shell",

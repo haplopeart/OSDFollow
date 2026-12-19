@@ -13,3 +13,7 @@
 *.icns binary
 *.exe binary
 *.zip binary
+
+# The lock file changes with every dependency bump and nobody reads those diffs; this keeps it out of
+# the language bar too.
+Cargo.lock linguist-generated=true

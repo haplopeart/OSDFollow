@@ -1,5 +1,9 @@
 /target
 
+# Working notes that belong to one machine and one person - open questions, budgets, account names.
+# Deliberately never committed, unlike everything else in this repository.
+/*.local.md
+
 # What `packaging/` writes. CI uploads it as an artefact; a locally built package is not a source file,
 # and a real one is never committed here (issue 10: no binaries, nothing that came out of a customer's
 # deployment).

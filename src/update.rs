@@ -286,13 +286,18 @@ mod tests {
     /// unit testing would catch being wrong, and "it compiles" is not evidence that a request
     /// comes back.
     ///
-    /// Run by hand on 2026-12-19, twice: against this repository, which had no *published* release and so
-    /// answered 404 - the tolerated "nothing to report" path, since a draft is invisible to
-    /// `releases/latest`. And once with the two URL constants pointed at an unrelated repository whose
-    /// releases are published, which showed the real GitHub body deserialising and then being refused at
-    /// `OUR_RELEASES`: a foreign release naming a higher version produced no notice. That second run is the
-    /// evidence the trust boundary works on live data rather than only on the fixture above; it cannot be
-    /// left as a permanent test, because it would depend on somebody else's releases staying published.
+    /// Run by hand, twice before publication and twice after. Before: this repository answered 404, the
+    /// tolerated "nothing to report" path, because a draft is invisible to `releases/latest`. And once with
+    /// the two URL constants pointed at an unrelated repository that does publish releases: the real GitHub
+    /// body deserialised and was then refused at `OUR_RELEASES`, so a foreign release naming a higher
+    /// version produced no notice. That run cannot be made permanent - it would depend on somebody else's
+    /// releases staying published - which is why the same rule is asserted against a fixture in
+    /// `the_notice_only_fires_when_the_release_is_ahead`.
+    ///
+    /// After `v1.0.1` was published this test is the end-to-end check, run from both sides: at this version
+    /// it fetched the real body and reported nothing, and with `Cargo.toml` briefly set to `1.0.0` it
+    /// returned `Some(("1.0.1", ".../releases/tag/v1.0.1"))`. Both flips were reverted. It stays ignored
+    /// either way, because CI must not depend on a release existing or on GitHub answering.
     #[test]
     #[cfg(windows)]
     #[ignore = "asks GitHub; run with `cargo test -- --ignored`"]

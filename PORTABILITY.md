@@ -17,7 +17,7 @@ Windows-only, because several of its rules are about Windows strings and the sys
 
 | Target | Checked | Built | Tests | Package | Where |
 |---|---|---|---|---|---|
-| `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | `.zip`, `.msi` | development machine, `windows-latest` |
+| `x86_64-pc-windows-msvc` | yes | yes | yes, on a real desktop, plus CI | `.zip`, `.msi` | development machine, `windows-latest`; the published `.msi` was installed and run by a user on 2026-12-30 |
 | `aarch64-pc-windows-msvc` | yes | yes, cross-built in CI | **never** | `.zip`, `.msi` | the artefact's PE header says `Machine 0xAA64`, so it is an ARM64 image and not an AMD64 one with a label; nobody has executed it or run `msiexec` on it |
 | `x86_64-unknown-linux-gnu` | yes | yes | yes, in Docker (`rust:1.100.1`, `LANG=C`) and on `ubuntu-latest` | `.deb`, `.tar.gz` | the `.deb` installs and `--version` runs in a clean `ubuntu:24.04`; the window has rendered once, under Xvfb with software GL - see below |
 | `aarch64-unknown-linux-gnu` | yes | yes, on a native arm64 runner | no | `.deb`, `.tar.gz` | packaged, never installed, needs the hardware |
@@ -31,13 +31,14 @@ A fourth word belongs in that list, because a package is not a running program e
 The Linux `.deb` for both architectures is installed by the release job into an empty Ubuntu with
 `--no-install-recommends`, and the installed binary is then made to open a window and render a log under a
 headless X server; that step is how nine libraries `ldd` cannot see - the X11 and Wayland clients `winit`
-opens with `dlopen` - joined `Depends` before anyone downloaded the package. Neither Windows `.msi` has
-been installed by anything other than WiX's ICE validation, no `msiexec` has run, and the macOS bundle has
-never been mounted. The packaging is the same code in CI and locally
+opens with `dlopen` - joined `Depends` before anyone downloaded the package. The Windows AMD64 `.msi` from the
+published release has been installed and run by a user; the Windows ARM64 `.msi` still has not been through
+`msiexec` at all, and the macOS bundle has never been mounted. The packaging is the same code in CI and locally
 (`packaging/linux-package.sh`, `packaging/macos-bundle.sh`), so running either script reproduces what the
 release page serves.
 
-The first release is Windows AMD64. Windows ARM64 is the second target, and its binary has never been
+The first release is Windows AMD64, and it is the only target with a human at the keyboard on both the
+development machine and a second one. Windows ARM64 is the second target, and its binary has never been
 executed by anyone, which is stated rather than hidden: if you have a Windows on ARM device and run
 that build, an issue saying "it started" or "it did not, and here is the window" is the whole test.
 

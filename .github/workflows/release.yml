@@ -63,8 +63,9 @@ jobs:
             target: x86_64-pc-windows-msvc
             # WiX's own name for the same architecture, and it is not the same string.
             wixarch: x64
-          # Cross-built on an AMD64 runner, which is fine; it has never been run, which is the part
-          # that is not fine, and PORTABILITY.md says so instead of this file pretending otherwise.
+          # Cross-built on an AMD64 runner, which is fine. It has never been unit-tested on ARM hardware,
+          # which is the part that is not fine; a user has installed and run the MSI on a real device
+          # (2026-12-30), and PORTABILITY.md separates those two facts instead of this file blending them.
           - arch: aarch64
             target: aarch64-pc-windows-msvc
             wixarch: arm64

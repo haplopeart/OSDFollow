@@ -40,9 +40,9 @@ bundle. No macOS package is signed or notarised, so the first launch is refused 
 bundle. Nothing off Windows has been installed on a real desktop by anyone, which
 [PORTABILITY.md](PORTABILITY.md) says row by row.
 
-Windows AMD64 is the platform this has been run, compared and measured on, and the published `.msi` has been
-installed on a second machine. The other seven targets -
-Windows ARM64, Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
+Windows AMD64 is the platform this has been run, compared and measured on, and both Windows `.msi` files have
+been installed - AMD64 on a second machine, ARM64 on a Windows on ARM device. The other six targets -
+Linux and FreeBSD on AMD64 and ARM64, macOS on Apple Silicon and Intel - compile, and
 some of them run their tests in CI. One Linux window has been rendered, in a container with a virtual
 screen and software GL ([shots/linux-xvfb.png](shots/linux-xvfb.png)); nobody has seen one on a real
 desktop. [PORTABILITY.md](PORTABILITY.md) is the honest table of which claim rests on what, and what a

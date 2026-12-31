@@ -191,11 +191,11 @@ first public import was labelled 0.1.0 and nothing about the program's behaviour
   block has to be *told* the file's encoding rather than sniffed again: only a file's opening bytes carry
   a byte order mark.
 
-* `PORTABILITY.md` records that the published `1.0.1` Windows AMD64 `.msi` was installed and run by a user on
-  a second machine, so the one claim in this release that had only ever been checked by WiX's ICE rules - a
-  clean database, which is not a machine - now has an install behind it. Everything else on that table is
-  unchanged and still says so: the ARM64 `.msi` has never met `msiexec`, and the macOS bundle has never been
-  mounted.
+* `PORTABILITY.md` records that both published `1.0.1` Windows `.msi` files were installed and run by a user -
+  AMD64 on a second machine, ARM64 on a Windows on ARM device, reported 2026-12-30 - so the claims that had
+  only ever been checked by WiX's ICE rules, a clean database which is not a machine, now have installs behind
+  them. Everything else on that table is unchanged and still says so: ARM64 unit tests have not run on that
+  hardware, and the macOS bundle has never been mounted.
 
 ## 0.1.0 - 2026-12-18
 
